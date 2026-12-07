@@ -36,8 +36,8 @@
   panel('map','<h2 class="cap-title">КАРТА <em>МИРА</em></h2><p class="cap-sub" id="mapCount"></p><div id="mapGrid"></div><p class="small">Сплошная рамка — доступно. Пунктир — зона в разработке.</p><div class="stage"></div><button class="btn btn-note" id="mapBack">МЕНЮ</button>');
   panel('result','<h2 class="cap-title">ВОТ ЧТО <em>ПОСТРОИЛОСЬ!</em></h2><p class="cap-sub">Постройка 1 из 6 · «Чёрное тревожное»</p><div class="mvp-art" aria-label="Красный дом"><i></i><i></i><i></i><i></i></div><h3 class="cap-title">ПОСТРОЙКА 1 — КРАСНЫЙ ДОМ</h3><p class="small" id="resultStats"></p><div class="stage"></div><button class="btn btn-red" id="resultNext">ДАЛЬШЕ →</button><button class="btn btn-note" id="resultReplay">ПРОЙТИ ЕЩЁ РАЗ</button>');
   $('btnCheck').insertAdjacentHTML('beforebegin','<button class="btn btn-note" id="btnMap">КАРТА МИРА</button><button class="btn btn-note" id="btnSoundToggle">ЗВУК: ВКЛ</button>');
-  $('hudHint').insertAdjacentHTML('afterend','<div id="mvpTools"><button class="btn btn-note" id="worldMap">КАРТА</button><button class="btn btn-red" id="worldNext" hidden>ДАЛЬШЕ →</button></div>');
-  const css=document.createElement('link');css.rel='stylesheet';css.href='src/mvp.css?v=3';document.head.append(css);
+  $('worldHud').insertAdjacentHTML('afterend','<div id="mvpTools"><button class="btn btn-note" id="worldMap">КАРТА</button><button class="btn btn-red" id="worldNext" hidden>ДАЛЬШЕ →</button></div>');
+  const css=document.createElement('link');css.rel='stylesheet';css.href='src/mvp.css?v=4';document.head.append(css);
   function refreshChoice(){
     $('pickRed').setAttribute('aria-pressed',String(progress.kind==='red'));
     $('pickBlack').setAttribute('aria-pressed',String(progress.kind==='black'));
@@ -122,13 +122,25 @@
   function refresh(){
     if(loading||!active)return;
     const count=letters.filter(l=>l.taken).length, goal=Rules.zones[zone];
-    document.querySelector('.hud-num').textContent=zone;
+    document.querySelector('.hud-num').textContent=zone===0?'ЦЕНТР':String(zone);
     document.querySelector('.hud-name').textContent=goal.name;
-    $('hudEnergy').textContent=Game.stats.taken+' / '+(zone===0?100:150);
+    $('hudEnergy').textContent=Game.stats.taken+' / '+goal.goal;
     const lives=$('hudLives'), n=Math.min(9,Game.stats.lives);
     if(lives.children.length!==n){lives.textContent='';for(let i=0;i<n;i++)lives.append(document.createElement('i'));lives.setAttribute('aria-label',n+' жизни');}
-    const word=letters.map(l=>l.taken?l.char:'_').join(' ');
-    $('hudHint').textContent=(zone===0?'собери энергию и найди 5 букв':'обходи кляксы · краска защищает 6 с')+' · '+word+' · цель '+goal.goal+' энергии / '+goal.required+' букв';
+    const slots=$('hudLetters'), signature=letters.map(l=>l.taken?l.char:'_').join('');
+    if(slots.dataset.word!==signature){
+      slots.dataset.word=signature;
+      slots.replaceChildren(...letters.map(l=>{
+        const tile=document.createElement('span');
+        tile.className='hud-letter'+(l.taken?' collected':'');
+        tile.textContent=l.taken?l.char:'';
+        tile.setAttribute('aria-hidden','true');
+        return tile;
+      }));
+      slots.setAttribute('aria-label','Буквы: '+count+' из '+letters.length+'; нужно '+goal.required);
+    }
+    $('hudHint').textContent=zone===0?'собери энергию и найди 5 букв':'обходи кляксы · найди 4 буквы · краска 6 с';
+    syncWorldBounds();
     const ready=Rules.ready(zone,Game.stats.taken,count);
     $('worldNext').hidden=!ready;
     $('worldNext').textContent=zone===0?'В ЧЁРНОЕ →':'ПОСТРОИТЬ →';
@@ -193,9 +205,9 @@
     // Direction hint towards nearest missing letter; avoids getting lost in large world.
     const h0=Game.hero;
     const target=letters.filter(l=>!l.taken).sort((a,b)=>Math.hypot(a.x-h0.x,a.y-h0.y)-Math.hypot(b.x-h0.x,b.y-h0.y))[0];
-    if(target&&(x(target)<24||x(target)>w-24||y(target)<125||y(target)>h-90)){
+    if(target&&(x(target)<24||x(target)>w-24||y(target)<Game.worldTop+24||y(target)>h-90)){
       const dx=target.x-h0.x,dy=target.y-h0.y,angle=Math.atan2(dy,dx);
-      const px=Rules.clamp(w/2+Math.cos(angle)*Math.min(w,h)*.35,22,w-22),py=Rules.clamp(h/2+Math.sin(angle)*Math.min(w,h)*.35,140,h-105);
+      const px=Rules.clamp(w/2+Math.cos(angle)*Math.min(w,h)*.35,22,w-22),py=Rules.clamp(h/2+Math.sin(angle)*Math.min(w,h)*.35,Game.worldTop+22,Math.max(Game.worldTop+22,h-105));
       ctx.save();ctx.translate(px,py);ctx.rotate(angle);ctx.fillStyle=COLORS.red;ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-8,-8);ctx.lineTo(-8,8);ctx.closePath();ctx.fill();ctx.restore();
     }
   };

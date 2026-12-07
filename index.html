@@ -127,30 +127,35 @@ body {
 .row .btn + .btn { margin-top: 0; }
 [hidden] { display: none !important; }
 
-/* ===== Табло в игре (вариант Б): чёрная полоса сверху ===== */
-/* Стоит сразу под кнопками Telegram: --top минус наш отступ 16px */
+/* ===== HUD А «Титры»: открытая композиция на бумаге ===== */
+#world::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: var(--world-top, 0px);
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M16 20h8M20 16v8' stroke='%23C9C0AF' stroke-width='2'/%3E%3C/svg%3E");
+}
 .hud {
-  position: absolute; left: 0; right: 0; top: calc(var(--top) - 16px);
-  height: 56px; box-sizing: border-box; padding: 0 8px 0 14px;
-  display: flex; align-items: center; gap: 12px;
-  background: var(--ink); color: var(--paper);
-  font: 700 18px/1 "Titul", sans-serif;
+  position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0,1fr) 44px;
+  column-gap: 12px; row-gap: 7px; align-items: start; color: var(--ink);
+  font: 700 14px/1.2 "Titul", sans-serif;
 }
-.hud-num { flex: none; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; background: var(--red); color: var(--light); }
-.hud-name { flex: 1; min-width: 0; letter-spacing: 0.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.hud-energy { flex: none; display: flex; align-items: center; gap: 6px; font-size: 15px; }
-.hud-energy i { width: 11px; height: 11px; border-radius: 50%; background: #5B82E0; }
-.hud-lives { flex: none; display: flex; gap: 4px; }
+.hud-title { grid-column: 1; margin: 0; font: 700 clamp(17px,5.2vw,27px)/1.15 "Titul",sans-serif; overflow-wrap: anywhere; }
+.hud-name { color: var(--red); }
+.hud-hint { grid-column: 1/-1; margin: 0; font: 700 clamp(12px,3.5vw,15px)/1.3 "Manrope",sans-serif; color: var(--red-text); }
+.hud-stats { grid-column: 1/-1; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
+.hud-energy { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.hud-energy i { width: 11px; height: 11px; border-radius: 50%; background: var(--blue); }
+.hud-lives, .hud-letters { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; }
 .hud-lives i { width: 10px; height: 10px; background: var(--red); }
+.hud-letter { display: inline-flex; width: 15px; height: 15px; box-sizing: border-box; border: 1.5px solid var(--ink); align-items: center; justify-content: center; font-size: 10px; }
+.hud-letter.collected { background: var(--ink); color: var(--light); }
 .hud-pause {
-  flex: none; width: 44px; height: 44px; padding: 0; box-sizing: border-box; cursor: pointer;
-  display: flex; align-items: center; justify-content: center; gap: 6px;
-  background: var(--ink); border: 2px solid var(--paper); border-radius: 0;
+  grid-column: 2; grid-row: 1; justify-self: end; width: 44px; height: 44px; padding: 0;
+  box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
+  background: var(--light); border: 2px solid var(--ink); border-radius: 0;
 }
-.hud-pause i { width: 5px; height: 16px; background: var(--paper); }
+.hud-pause i { width: 5px; height: 16px; background: var(--ink); }
 .hud-pause:active { background: var(--red); }
-.hud-line { position: absolute; left: 0; right: 0; top: calc(var(--top) + 40px); height: 4px; background: var(--red); }
-.hud-hint { position: absolute; left: 16px; right: 16px; top: calc(var(--top) + 54px); margin: 0; font-size: 13px; font-weight: 700; line-height: 1.35; color: var(--red-text); }
+.hud-pause:active i { background: var(--light); }
 
 /* ===== Пауза: реплика в рамке посреди экрана ===== */
 .pause {
@@ -188,17 +193,18 @@ body {
   </div>
 </section>
 
-<!-- ===== Мир: табло сверху, всё остальное рисует холст ===== -->
+<!-- ===== Мир: титры А, игровые объекты только ниже HUD ===== -->
 <section id="world" class="screen">
-  <div class="hud">
-    <span class="hud-num">0</span>
-    <span class="hud-name">БЕЛОЕ</span>
-    <span class="hud-energy"><i></i><span id="hudEnergy">0 / 100</span></span>
-    <span class="hud-lives" id="hudLives" aria-label="3 жизни"></span>
+  <div class="hud" id="worldHud">
+    <h2 class="hud-title"><span class="hud-num">ЦЕНТР</span> — <span class="hud-name">БЕЛОЕ</span></h2>
     <button class="hud-pause" id="btnPause" aria-label="Пауза"><i></i><i></i></button>
+    <p class="hud-hint" id="hudHint"></p>
+    <div class="hud-stats">
+      <span class="hud-lives" id="hudLives" aria-label="3 жизни"></span>
+      <span class="hud-energy"><i></i><span id="hudEnergy">0 / 100</span></span>
+      <span class="hud-letters" id="hudLetters" aria-label="Буквы: 0 из 5"></span>
+    </div>
   </div>
-  <div class="hud-line"></div>
-  <p class="hud-hint" id="hudHint"></p>
   <!-- Пауза -->
   <div class="pause" id="pause" hidden>
     <div class="pause-box">
@@ -228,13 +234,13 @@ body {
 
 <!-- Карта и движок. При изменении файла увеличивайте номер ?v= -->
 <script src="world.js?v=2"></script>
-<script src="game.js?v=2"></script>
+<script src="game.js?v=3"></script>
 
 <script>
 'use strict';
 // Сборка: увеличиваем при каждой выкладке — видно на экране «Проверка»,
 // так легко понять, что Telegram уже показывает новую версию.
-const BUILD = '3 · MVP 0.1 · 07.12.2026';
+const BUILD = '4 · MVP 0.1 · 07.12.2026';
 
 // ===================== Telegram =====================
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -286,10 +292,23 @@ function layout() {
     document.documentElement.style.setProperty('--bottom', (bottom + 16) + 'px');
   }
   Game.resize();
+  syncWorldBounds();
   // Линия земли в меню проходит по низу пустого места над кнопками.
   // Меряем, только когда меню на экране (у скрытого меню размеры нулевые).
   const stage = document.getElementById('menuStage').getBoundingClientRect();
   if (stage.bottom > 0) Game.groundY = stage.bottom;
+}
+
+// HUD и системная область неподвижны; мир обрезается по реальной высоте титров.
+function syncWorldBounds() {
+  const hud = document.getElementById('worldHud');
+  if (current !== 'world') { Game.worldTop = 0; return; }
+  const bottom = Math.ceil(hud.getBoundingClientRect().bottom + 12);
+  Game.worldTop = Math.max(0, Math.min(Game.h, bottom));
+  document.getElementById('world').style.setProperty('--world-top', Game.worldTop + 'px');
+}
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(syncWorldBounds).observe(document.getElementById('worldHud'));
 }
 
 // Вибрация (только в Telegram). kind: light, medium, heavy, success, error
@@ -383,7 +402,7 @@ document.getElementById('btnSound').addEventListener('click', () => { haptic('li
 // Чтобы на iPhone кнопки темнели при нажатии
 document.addEventListener('touchstart', () => {}, { passive: true });
 
-// ===================== Табло и пауза =====================
+// ===================== Титры и пауза =====================
 // Пауза: мир замирает, поверх — реплика «Пауза». Только во время игры.
 function pauseGame() {
   if (current !== 'world') return;
@@ -391,7 +410,7 @@ function pauseGame() {
   document.getElementById('pause').hidden = false;
 }
 
-// Обновить табло. Game вызывает это, только когда что-то поменялось.
+// Обновить титры. Game вызывает это, только когда что-то поменялось.
 Game.onChange = (st) => {
   document.getElementById('hudEnergy').textContent = st.energy + ' / 100';
   const lives = document.getElementById('hudLives');
@@ -477,6 +496,6 @@ window.addEventListener('resize', layout);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
 </script>
 <script src="src/rules.js?v=3"></script>
-<script src="src/mvp.js?v=3"></script>
+<script src="src/mvp.js?v=4"></script>
 </body>
 </html>

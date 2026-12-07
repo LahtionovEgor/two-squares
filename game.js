@@ -1,7 +1,7 @@
 // game.js — движок «Двух квадратов»: холст, цикл кадров, рисование сцен.
 //
 // Подключается из index.html как game.js?v=N (при изменении файла N растёт).
-// Этап 4 «Ядро»: герой едет за пальцем (плавающий джойстик), смах — рывок,
+// Этап 4 «Ядро»: герой едет за пальцем (без видимого контроллера), смах — рывок,
 // камера следует за героем, препятствия не пускают, точки собираются.
 
 'use strict';
@@ -46,6 +46,7 @@ const Game = {
   scene: 'menu',    // что рисуем: 'menu' | 'world' | 'check'
   time: 0,          // секунды с начала работы (на паузе не идут)
   fps: 60,          // сколько кадров в секунду получается на этом телефоне
+  worldTop: 0,      // нижняя граница неподвижных титров, в CSS-пикселях
   groundY: 0,       // где в меню проходит линия земли (задаёт index.html)
   running: false,   // крутится ли цикл кадров
   lastStamp: 0,     // время прошлого кадра (для расчёта шага)
@@ -54,9 +55,9 @@ const Game = {
   paused: false,    // пауза: мир стоит, но рисуется
   hero: null,       // герой: где он, скорость, рывок
   cam: { x: 0, y: 0 }, // камера: какая точка мира в центре экрана
-  stick: { active: false, id: 0, ox: 0, oy: 0, x: 0, y: 0, t0: 0 }, // палец-джойстик
+  stick: { active: false, id: 0, ox: 0, oy: 0, x: 0, y: 0, t0: 0 }, // состояние жеста, не рисуется
   stats: { energy: 0, lives: 3, taken: 0 }, // энергия до 100, жизни, всего собрано
-  onChange: null,   // index.html: обновить табло
+  onChange: null,   // index.html: обновить титры
   onFeel: null,     // index.html: вибрация ('light', 'success' …)
 
   // Запуск: находим холст, подгоняем размер, делаем бумагу, крутим кадры
@@ -134,7 +135,14 @@ const Game = {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h); // холст прозрачный, под ним бумага
     if (this.scene === 'menu') this.drawMenu(ctx);
-    else if (this.scene === 'world') this.drawWorld(ctx);
+    else if (this.scene === 'world') {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, this.worldTop, this.w, Math.max(0, this.h - this.worldTop));
+      ctx.clip();
+      this.drawWorld(ctx);
+      ctx.restore();
+    }
     // на экране «Проверка» холст пустой — только бумага
 
     requestAnimationFrame((t) => this.frame(t));
@@ -200,7 +208,7 @@ const Game = {
   feel(kind) { if (this.onFeel) this.onFeel(kind); },
 
   // ---------- Пальцы ----------
-  // Плавающий джойстик: где коснулся — там центр, куда ведёшь — туда едешь.
+  // Невидимое управление жестом: от точки касания задаётся направление движения.
   // Быстрый смах с отрывом пальца — рывок. Слушаем только первый палец.
   listenTouches() {
     const cv = this.canvas;
@@ -208,7 +216,7 @@ const Game = {
     const playing = () => this.scene === 'world' && !this.paused && this.hero;
 
     cv.addEventListener('pointerdown', (e) => {
-      if (!playing() || s.active) return;
+      if (!playing() || s.active || e.clientY < this.worldTop) return;
       s.active = true;
       s.id = e.pointerId;
       s.ox = s.x = e.clientX;
@@ -326,7 +334,7 @@ const Game = {
     }
   },
 
-  // ---------- Рисуем мир, героя и джойстик ----------
+  // ---------- Рисуем мир и героя ----------
   drawWorld(ctx) {
     const h = this.hero;
     if (!h) return;
@@ -358,19 +366,6 @@ const Game = {
     const tilt = (h.vx / (p.speed * World.CELL)) * 0.14 + Math.sin(this.time * 2.1) * 0.03;
     drawSquare(ctx, x, y, size, p.color, tilt);
 
-    // Джойстик: кольцо там, где коснулся, и квадратик, куда ведёшь (по макету)
-    const s = this.stick;
-    if (s.active && !this.paused) {
-      ctx.strokeStyle = COLORS.ink;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(s.ox, s.oy, 44, 0, Math.PI * 2);
-      ctx.stroke();
-      const dx = s.x - s.ox, dy = s.y - s.oy;
-      const len = Math.hypot(dx, dy);
-      const k = len > 32 ? 32 / len : 1; // квадратик не уходит дальше кольца
-      drawSquare(ctx, s.ox + dx * k, s.oy + dy * k, 22, COLORS.ink, 0);
-    }
   },
 };
 
