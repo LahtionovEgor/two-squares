@@ -46,7 +46,7 @@ const Game = {
   scene: 'menu',    // что рисуем: 'menu' | 'world' | 'check'
   time: 0,          // секунды с начала работы (на паузе не идут)
   fps: 60,          // сколько кадров в секунду получается на этом телефоне
-  worldTop: 0,      // нижняя граница неподвижных титров, в CSS-пикселях
+  hudBottom: 0,      // граница титров для ввода, не для отрисовки
   groundY: 0,       // где в меню проходит линия земли (задаёт index.html)
   running: false,   // крутится ли цикл кадров
   lastStamp: 0,     // время прошлого кадра (для расчёта шага)
@@ -135,14 +135,7 @@ const Game = {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h); // холст прозрачный, под ним бумага
     if (this.scene === 'menu') this.drawMenu(ctx);
-    else if (this.scene === 'world') {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, this.worldTop, this.w, Math.max(0, this.h - this.worldTop));
-      ctx.clip();
-      this.drawWorld(ctx);
-      ctx.restore();
-    }
+    else if (this.scene === 'world') this.drawWorld(ctx); // весь экран, включая область выше титров
     // на экране «Проверка» холст пустой — только бумага
 
     requestAnimationFrame((t) => this.frame(t));
@@ -216,7 +209,7 @@ const Game = {
     const playing = () => this.scene === 'world' && !this.paused && this.hero;
 
     cv.addEventListener('pointerdown', (e) => {
-      if (!playing() || s.active || e.clientY < this.worldTop) return;
+      if (!playing() || s.active || e.clientY < this.hudBottom) return;
       s.active = true;
       s.id = e.pointerId;
       s.ox = s.x = e.clientX;

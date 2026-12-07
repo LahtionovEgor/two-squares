@@ -128,11 +128,6 @@ body {
 [hidden] { display: none !important; }
 
 /* ===== HUD А «Титры»: открытая композиция на бумаге ===== */
-#world::before {
-  content: ""; position: absolute; inset: 0 0 auto; height: var(--world-top, 0px);
-  pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40' viewBox='0 0 40 40'%3E%3Cpath d='M16 20h8M20 16v8' stroke='%23C9C0AF' stroke-width='2'/%3E%3C/svg%3E");
-}
 .hud {
   position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0,1fr) 44px;
   column-gap: 12px; row-gap: 7px; align-items: start; color: var(--ink);
@@ -193,7 +188,7 @@ body {
   </div>
 </section>
 
-<!-- ===== Мир: титры А, игровые объекты только ниже HUD ===== -->
+<!-- ===== Мир: прозрачные титры А поверх движущегося мира на весь экран ===== -->
 <section id="world" class="screen">
   <div class="hud" id="worldHud">
     <h2 class="hud-title"><span class="hud-num">ЦЕНТР</span> — <span class="hud-name">БЕЛОЕ</span></h2>
@@ -234,13 +229,13 @@ body {
 
 <!-- Карта и движок. При изменении файла увеличивайте номер ?v= -->
 <script src="world.js?v=2"></script>
-<script src="game.js?v=3"></script>
+<script src="game.js?v=4"></script>
 
 <script>
 'use strict';
 // Сборка: увеличиваем при каждой выкладке — видно на экране «Проверка»,
 // так легко понять, что Telegram уже показывает новую версию.
-const BUILD = '4 · MVP 0.1 · 07.12.2026';
+const BUILD = '5 · MVP 0.1 · 07.12.2026';
 
 // ===================== Telegram =====================
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -292,23 +287,22 @@ function layout() {
     document.documentElement.style.setProperty('--bottom', (bottom + 16) + 'px');
   }
   Game.resize();
-  syncWorldBounds();
+  syncHudBounds();
   // Линия земли в меню проходит по низу пустого места над кнопками.
   // Меряем, только когда меню на экране (у скрытого меню размеры нулевые).
   const stage = document.getElementById('menuStage').getBoundingClientRect();
   if (stage.bottom > 0) Game.groundY = stage.bottom;
 }
 
-// HUD и системная область неподвижны; мир обрезается по реальной высоте титров.
-function syncWorldBounds() {
+// Измеряем границу титров только для ввода и подсказок; мир рисуется на весь экран.
+function syncHudBounds() {
   const hud = document.getElementById('worldHud');
-  if (current !== 'world') { Game.worldTop = 0; return; }
+  if (current !== 'world') { Game.hudBottom = 0; return; }
   const bottom = Math.ceil(hud.getBoundingClientRect().bottom + 12);
-  Game.worldTop = Math.max(0, Math.min(Game.h, bottom));
-  document.getElementById('world').style.setProperty('--world-top', Game.worldTop + 'px');
+  Game.hudBottom = Math.max(0, Math.min(Game.h, bottom));
 }
 if (typeof ResizeObserver !== 'undefined') {
-  new ResizeObserver(syncWorldBounds).observe(document.getElementById('worldHud'));
+  new ResizeObserver(syncHudBounds).observe(document.getElementById('worldHud'));
 }
 
 // Вибрация (только в Telegram). kind: light, medium, heavy, success, error
@@ -496,6 +490,6 @@ window.addEventListener('resize', layout);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
 </script>
 <script src="src/rules.js?v=3"></script>
-<script src="src/mvp.js?v=4"></script>
+<script src="src/mvp.js?v=5"></script>
 </body>
 </html>

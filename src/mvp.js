@@ -140,7 +140,7 @@
       slots.setAttribute('aria-label','Буквы: '+count+' из '+letters.length+'; нужно '+goal.required);
     }
     $('hudHint').textContent=zone===0?'собери энергию и найди 5 букв':'обходи кляксы · найди 4 буквы · краска 6 с';
-    syncWorldBounds();
+    syncHudBounds();
     const ready=Rules.ready(zone,Game.stats.taken,count);
     $('worldNext').hidden=!ready;
     $('worldNext').textContent=zone===0?'В ЧЁРНОЕ →':'ПОСТРОИТЬ →';
@@ -205,9 +205,9 @@
     // Direction hint towards nearest missing letter; avoids getting lost in large world.
     const h0=Game.hero;
     const target=letters.filter(l=>!l.taken).sort((a,b)=>Math.hypot(a.x-h0.x,a.y-h0.y)-Math.hypot(b.x-h0.x,b.y-h0.y))[0];
-    if(target&&(x(target)<24||x(target)>w-24||y(target)<Game.worldTop+24||y(target)>h-90)){
+    if(target&&(x(target)<24||x(target)>w-24||y(target)<Game.hudBottom+24||y(target)>h-90)){
       const dx=target.x-h0.x,dy=target.y-h0.y,angle=Math.atan2(dy,dx);
-      const px=Rules.clamp(w/2+Math.cos(angle)*Math.min(w,h)*.35,22,w-22),py=Rules.clamp(h/2+Math.sin(angle)*Math.min(w,h)*.35,Game.worldTop+22,Math.max(Game.worldTop+22,h-105));
+      const px=Rules.clamp(w/2+Math.cos(angle)*Math.min(w,h)*.35,22,w-22),py=Rules.clamp(h/2+Math.sin(angle)*Math.min(w,h)*.35,Game.hudBottom+22,Math.max(Game.hudBottom+22,h-105));
       ctx.save();ctx.translate(px,py);ctx.rotate(angle);ctx.fillStyle=COLORS.red;ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-8,-8);ctx.lineTo(-8,8);ctx.closePath();ctx.fill();ctx.restore();
     }
   };
