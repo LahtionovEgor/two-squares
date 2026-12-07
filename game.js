@@ -49,6 +49,7 @@ const Game = {
   hudBottom: 0,      // граница титров для ввода, не для отрисовки
   groundY: 0,       // где в меню проходит линия земли (задаёт index.html)
   running: false,   // крутится ли цикл кадров
+  frameRequest: null,
   lastStamp: 0,     // время прошлого кадра (для расчёта шага)
 
   // --- Игра (сцена 'world') ---
@@ -112,16 +113,22 @@ const Game = {
   // Пауза: когда Mini App свернули — не тратим батарею
   pause() {
     this.running = false;
+    this.stick.active = false;
+    if (this.frameRequest !== null) {
+      cancelAnimationFrame(this.frameRequest);
+      this.frameRequest = null;
+    }
   },
   resume() {
     if (this.running) return;
     this.running = true;
     this.lastStamp = 0;
-    requestAnimationFrame((t) => this.frame(t));
+    this.frameRequest = requestAnimationFrame((t) => this.frame(t));
   },
 
   // Один кадр: считаем время, рисуем сцену, просим следующий кадр
   frame(stamp) {
+    this.frameRequest = null;
     if (!this.running) return;
     // Шаг времени в секундах; после паузы не прыгаем вперёд больше чем на 1/20 с
     const dt = this.lastStamp ? Math.min((stamp - this.lastStamp) / 1000, 0.05) : 1 / 60;
@@ -138,7 +145,9 @@ const Game = {
     else if (this.scene === 'world') this.drawWorld(ctx); // весь экран, включая область выше титров
     // на экране «Проверка» холст пустой — только бумага
 
-    requestAnimationFrame((t) => this.frame(t));
+    if (this.running && this.frameRequest === null) {
+      this.frameRequest = requestAnimationFrame((t) => this.frame(t));
+    }
   },
 
   // ---------- Сцена меню: земля, палки и два квадрата, как в ролике ----------
@@ -209,7 +218,7 @@ const Game = {
     const playing = () => this.scene === 'world' && !this.paused && this.hero;
 
     cv.addEventListener('pointerdown', (e) => {
-      if (!playing() || s.active || e.clientY < this.hudBottom) return;
+      if (!playing() || s.active || e.button !== 0 || e.clientY < this.hudBottom) return;
       s.active = true;
       s.id = e.pointerId;
       s.ox = s.x = e.clientX;
@@ -233,6 +242,7 @@ const Game = {
     };
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', up);
+    cv.addEventListener('lostpointercapture', up);
   },
 
   // Рывок на 3 клетки (если перезарядка прошла)

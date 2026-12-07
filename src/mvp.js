@@ -16,8 +16,8 @@
   } catch(e){}
   let zone=0, loading=false, active=false, letters=[], enemies=[], paintItems=[], paintUntil=0, invulnerable=0, elapsed=0, done=false;
   const keys=new Set();
-  const original={build:World.build.bind(World),wall:World.inWall.bind(World),draw:World.draw.bind(World),
-    start:Game.startRun.bind(Game),update:Game.update.bind(Game),dash:Game.dash.bind(Game),screen:showScreen};
+  const original={build:World.build.bind(World),draw:World.draw.bind(World),
+    start:Game.startRun.bind(Game),update:Game.update.bind(Game),screen:showScreen};
   const decor=World.DECOR;
   const point=(x,y)=>({x:x*c,y:y*c});
   const center=point(80.5,80.5);
@@ -37,7 +37,7 @@
   panel('result','<h2 class="cap-title">ВОТ ЧТО <em>ПОСТРОИЛОСЬ!</em></h2><p class="cap-sub">Постройка 1 из 6 · «Чёрное тревожное»</p><div class="mvp-art" aria-label="Красный дом"><i></i><i></i><i></i><i></i></div><h3 class="cap-title">ПОСТРОЙКА 1 — КРАСНЫЙ ДОМ</h3><p class="small" id="resultStats"></p><div class="stage"></div><button class="btn btn-red" id="resultNext">ДАЛЬШЕ →</button><button class="btn btn-note" id="resultReplay">ПРОЙТИ ЕЩЁ РАЗ</button>');
   $('btnCheck').insertAdjacentHTML('beforebegin','<button class="btn btn-note" id="btnMap">КАРТА МИРА</button><button class="btn btn-note" id="btnSoundToggle">ЗВУК: ВКЛ</button>');
   $('worldHud').insertAdjacentHTML('afterend','<div id="mvpTools"><button class="btn btn-note" id="worldMap">КАРТА</button><button class="btn btn-red" id="worldNext" hidden>ДАЛЬШЕ →</button></div>');
-  const css=document.createElement('link');css.rel='stylesheet';css.href='src/mvp.css?v=4';document.head.append(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href='src/mvp.css?v=5';document.head.append(css);
   function refreshChoice(){
     $('pickRed').setAttribute('aria-pressed',String(progress.kind==='red'));
     $('pickBlack').setAttribute('aria-pressed',String(progress.kind==='black'));
@@ -77,7 +77,7 @@
   $('resultNext').onclick=()=>showScreen('map');
   $('resultReplay').onclick=()=>loadZone(1,true);
   $('worldNext').onclick=()=>{if(zone===0)loadZone(1);else finish();};
-  function validPoint(p){return Number.isFinite(p.x)&&Number.isFinite(p.y)&&!World.inWall(p.x,p.y,c*.5);}
+  function validPoint(p,half){return Number.isFinite(p.x)&&Number.isFinite(p.y)&&!World.inWall(p.x,p.y,half);}
   const rect=(x,y,w,h,kind='black')=>({x:x*c,y:y*c,w:w*c,h:h*c,kind});
   World.build=function(){
     if(zone===0){
@@ -91,7 +91,7 @@
     const candidates=[];
     for(let y=69.5;y<92;y+=1.3)for(let x=69.5;x<92;x+=1.3){
       const p=point(x,y);
-      if(validPoint(p)&&!Rules.hit(p,center,c*1.6))candidates.push(p);
+      if(validPoint(p,c*.5)&&!Rules.hit(p,center,c*1.6))candidates.push(p);
     }
     const selected=[];
     for(let i=0;i<Math.min(150,candidates.length);i++)selected.push(candidates[Math.floor(i*candidates.length/Math.min(150,candidates.length))]);
@@ -110,14 +110,16 @@
     if(saved&&typeof saved==='object'){
       if(Array.isArray(saved.taken))World.dots.forEach((d,i)=>{d.taken=saved.taken[i]===true;d.takenAt=-1000;});
       if(Array.isArray(saved.letters))letters.forEach((l,i)=>l.taken=saved.letters[i]===true);
-      if(validPoint(saved)){Game.hero.x=saved.x;Game.hero.y=saved.y;Game.cam.x=saved.x;Game.cam.y=saved.y;}
+      if(validPoint(saved,Game.hero.half)){Game.hero.x=saved.x;Game.hero.y=saved.y;Game.cam.x=saved.x;Game.cam.y=saved.y;}
       Game.stats.taken=World.dots.filter(d=>d.taken).length;Game.stats.energy=Game.stats.taken%100;
       Game.stats.lives=Number.isFinite(saved.lives)?Rules.clamp(Math.floor(saved.lives),1,9):3;
       elapsed=Number.isFinite(saved.elapsed)?Math.max(0,saved.elapsed):0;done=saved.done===true;
     }
     loading=false;
     // Do not save new zone through the screen wrapper before fully switching.
-    original.screen('world');keys.clear();refresh();snapshot();
+    original.screen('world');
+    document.activeElement?.blur();
+    keys.clear();refresh();snapshot();
   }
   function refresh(){
     if(loading||!active)return;
@@ -155,23 +157,35 @@
   }
   window.addEventListener('keydown',e=>{
     if(current!=='world'||Game.paused)return;
-    if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD','Space'].includes(e.code)){
+    if(e.code==='Space'){
+      if(document.activeElement?.matches('button'))return;
+      e.preventDefault();
+      const d=direction(),n=Math.hypot(d.x,d.y);
+      if(n&&!e.repeat)Game.dash(d.x/n,d.y/n);
+    }else if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD'].includes(e.code)){
       e.preventDefault();keys.add(e.code);
-      if(e.code==='Space'&&!e.repeat){
-        const d=direction();if(d.x||d.y){const n=Math.hypot(d.x,d.y);Game.dash(d.x/n,d.y/n);}
-      }
     }
   });
   window.addEventListener('keyup',e=>keys.delete(e.code));
-  window.addEventListener('blur',()=>{keys.clear();snapshot();});
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){keys.clear();snapshot();}});
-  $('btnPause').addEventListener('click',()=>{keys.clear();snapshot();});
+  function suspendInput(){
+    keys.clear();
+    Game.stick.active=false;
+    snapshot();
+  }
+  window.addEventListener('blur',suspendInput);
+  window.addEventListener('pagehide',suspendInput);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)suspendInput();});
+  $('btnPause').addEventListener('click',suspendInput);
+  $('btnResume').addEventListener('click',()=>{
+    keys.clear();
+    $('btnResume').blur();
+  });
   function direction(){return {x:Number(keys.has('ArrowRight')||keys.has('KeyD'))-Number(keys.has('ArrowLeft')||keys.has('KeyA')),y:Number(keys.has('ArrowDown')||keys.has('KeyS'))-Number(keys.has('ArrowUp')||keys.has('KeyW'))};}
   Game.update=function(dt){
     if(!active||loading)return;
     elapsed+=dt;const h=Game.hero,s=Game.stick,d=direction(),n=Math.hypot(d.x,d.y);
     const keyboard=n>0&&!s.active;
-    if(keyboard){s.active=true;s.ox=s.oy=0;s.x=d.x/n*40;s.y=d.y/n*40;}
+    if(keyboard){s.active=true;s.ox=s.oy=0;s.x=d.x/n*CONTROL.stickMax;s.y=d.y/n*CONTROL.stickMax;}
     original.update(dt);
     if(keyboard)s.active=false;
     for(const l of letters)if(!l.taken&&Rules.hit(h,l,c*.62)){l.taken=true;sound();feel('light');Game.changed();}

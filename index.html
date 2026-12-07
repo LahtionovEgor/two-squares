@@ -229,13 +229,13 @@ body {
 
 <!-- Карта и движок. При изменении файла увеличивайте номер ?v= -->
 <script src="world.js?v=2"></script>
-<script src="game.js?v=4"></script>
+<script src="game.js?v=5"></script>
 
 <script>
 'use strict';
 // Сборка: увеличиваем при каждой выкладке — видно на экране «Проверка»,
 // так легко понять, что Telegram уже показывает новую версию.
-const BUILD = '5 · MVP 0.1 · 07.12.2026';
+const BUILD = '6 · MVP 0.1 · 07.12.2026';
 
 // ===================== Telegram =====================
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -243,6 +243,7 @@ const tg = window.Telegram && window.Telegram.WebApp;
 const inTelegram = !!(tg && tg.initData);
 const tgAtLeast = (v) => inTelegram && tg.isVersionAtLeast(v);
 let fullscreenError = '';
+let telegramActive = true;
 
 function setupTelegram() {
   if (!inTelegram) {
@@ -269,10 +270,11 @@ function setupTelegram() {
   // Отступы меняются при входе в полный экран и повороте
   ['fullscreenChanged', 'safeAreaChanged', 'contentSafeAreaChanged', 'viewportChanged']
     .forEach((ev) => tg.onEvent(ev, layout));
-  // Свернули Mini App — пауза, вернулись — продолжаем
+  // Telegram и браузер могут сообщить о сворачивании в разном порядке.
   if (tgAtLeast('8.0')) {
-    tg.onEvent('deactivated', () => { pauseGame(); Game.pause(); });
-    tg.onEvent('activated', () => Game.resume());
+    telegramActive = tg.isActive !== false;
+    tg.onEvent('deactivated', () => { telegramActive = false; syncGameActivity(); });
+    tg.onEvent('activated', () => { telegramActive = true; syncGameActivity(); });
   }
 }
 
@@ -477,19 +479,26 @@ setInterval(() => {
 }, 500);
 
 // ===================== Пауза при сворачивании =====================
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { pauseGame(); Game.pause(); } else Game.resume();
-});
+function syncGameActivity() {
+  if (document.hidden || !telegramActive) {
+    pauseGame();
+    Game.pause();
+  } else {
+    Game.resume();
+  }
+}
+document.addEventListener('visibilitychange', syncGameActivity);
 
 // ===================== Старт =====================
 Game.init(document.getElementById('scene'));
 setupTelegram();
+syncGameActivity();
 layout();
 window.addEventListener('resize', layout);
 // Когда шрифты догрузятся, высота титула может чуть измениться — пересчитаем землю
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
 </script>
 <script src="src/rules.js?v=3"></script>
-<script src="src/mvp.js?v=5"></script>
+<script src="src/mvp.js?v=6"></script>
 </body>
 </html>
