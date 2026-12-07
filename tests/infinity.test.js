@@ -8,3 +8,4 @@ for(let i=0;i<130;i++)I.getChunk(a,i,0);assert.equal(a.cache.size,100);
 let b=I.create({x:0,y:0}),custom={cx:0,cy:0,z:0,key:'0,0',objects:[],dots:[{x:45,y:0,homeX:45,homeY:0,id:0}],portal:null};b.cache.set('0,0',custom);I.step(b,.016,{x:0,y:0});assert(custom.dots[0].x<45);
 const v=I.create({x:100,y:100}),ob={x:100,y:100,a:0,w:40,h:60,r:20,i:0,phase:0};v.cache.set('0,0',{cx:0,cy:0,z:0,key:'0,0',objects:[ob],dots:[],portal:null});I.step(v,.016,{x:0,y:0});assert(!I.overlap(v,I.shape(ob,0,v.time,v)));
 console.log('World checks passed');
+const hero=I.create();I.switchHero(hero);assert.equal(hero.kind,'black');assert.equal(I.create(I.snapshot(hero)).kind,'black');

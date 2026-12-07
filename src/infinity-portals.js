@@ -10,7 +10,7 @@ const int=(...a)=>Math.floor(number(...a));
 const heroColor=kind=>kind==='black'?COLORS.ink:COLORS.red;
 function loseLife(s){s.lives=s.lives>1?s.lives-1:3;s.hits=(s.hits||0)+1;}
 function triangle(ctx,x,y,r,a,color){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(-r*.7,-r*.65);ctx.lineTo(-r*.7,r*.65);ctx.closePath();ctx.fill();ctx.restore();}
-function rowAt(i){if(i<0)return null;const r=InfinityRules.rng(InfinityRules.seed(i,71,4)),wall=Math.floor(r()*3),hurdle=(wall+1+Math.floor(r()*2))%3;const level=Math.floor(i/14)+1;return [wall,hurdle,i>5&&r()<Math.min(.6,.15+i*.005),r()<.32?(3-wall-hurdle):undefined,level>=7&&r()<.28?'moving':level>=16&&r()<.25?'gate':'normal'];}
+function rowAt(i){if(i<0)return null;const r=InfinityRules.rng(InfinityRules.seed(i,71,4)),wall=Math.floor(r()*3),hurdle=(wall+1+Math.floor(r()*2))%3;const level=Math.floor(i/14)+1;return [wall,hurdle,i>5&&r()<Math.min(.6,.15+i*.005),r()<.32?(3-wall-hurdle):undefined,level>=21&&r()<.25?'double':level>=7&&r()<.28?'moving':level>=16&&r()<.25?'gate':'normal'];}
   function runnerState(saved) {
     const from = saved || {};
     const jumpLength = from.jumpLength === longJumpTime ? longJumpTime : jumpTime;
@@ -57,15 +57,15 @@ function rowAt(i){if(i<0)return null;const r=InfinityRules.rng(InfinityRules.see
     }
     const previous = state.distance;
     state.distance += dt;
-    const [wall, hurdle, pair, boostLane] = rowAt(state.rowIndex);
-    if (pair && previous < period - pairGap && state.distance >= period - pairGap
+    const [wall, hurdle, pair, boostLane,variant] = rowAt(state.rowIndex);
+    if (pair && variant!=='double' && previous < period - pairGap && state.distance >= period - pairGap
       && state.lane === hurdle && jumpHeight(state) < .35) {
       runnerCollision(state);
       return;
     }
     if (state.distance < period) return;
 
-    if (state.lane === wall || (state.lane === hurdle && jumpHeight(state) < .35)) {
+    if (state.lane === wall || (state.lane === hurdle && (variant==='double'||jumpHeight(state) < .35))) {
       runnerCollision(state);
       return;
     }
@@ -134,12 +134,12 @@ function rowAt(i){if(i<0)return null;const r=InfinityRules.rng(InfinityRules.see
       const [wall, hurdle, pair, boostLane,variant] = row;
       const half = laneWidth * .32;
       ctx.fillStyle = COLORS.wine;
-      const shift=variant==='moving'&&i>=0?Math.sin(state.distance/period*Math.PI)*laneWidth*.22:0;ctx.fillRect(laneX(wall) - half+shift, y - 22 * scale, half * 2, 22 * scale);if(variant==='gate'){ctx.strokeStyle=COLORS.red;ctx.strokeRect(laneX(wall)-half,y-29*scale,half*2,29*scale);}
-      ctx.fillStyle = COLORS.yellow;
+      const shift=variant==='moving'&&i===0?Math.sign(hurdle-wall)*laneWidth*.8*Math.max(0,1-state.distance/period*2):0;ctx.fillRect(laneX(wall) - half+shift, y - 22 * scale, half * 2, 22 * scale);if(variant==='gate'){ctx.strokeStyle=COLORS.red;ctx.strokeRect(laneX(wall)-half,y-29*scale,half*2,29*scale);}
+      ctx.fillStyle = variant==='double'?COLORS.wine:COLORS.yellow;
       ctx.strokeStyle = pair ? COLORS.violet : COLORS.ink;
-      ctx.fillRect(laneX(hurdle) - half, y - 7 * scale, half * 2, 7 * scale);
+      ctx.fillRect(laneX(hurdle) - half, y - (variant==='double'?22:7) * scale, half * 2, (variant==='double'?22:7) * scale);
       ctx.strokeRect(laneX(hurdle) - half, y - 7 * scale, half * 2, 7 * scale);
-      if (pair) {
+      if (pair && variant!=='double') {
         const front = y + reach * pairGap / period;
         if (front < ground + Math.max(22, reach * .14)) {
           ctx.fillRect(laneX(hurdle) - half, front - 7 * scale, half * 2, 7 * scale);
@@ -196,7 +196,7 @@ InfinityPortals.speed={create:runnerState,update(s,dt){updateRunner(s,dt*Math.mi
   const radius = 0.02;
   let gravity = 0.92;
   const origin = { x: 0.12, y: 0.65 };
-  const wall = { x: 0.36, y: 0.51, w: 0.07, h: ground - 0.51 };
+  const wall = { x: 0.36, y: 0.51, w: 0.07, h: ground - 0.51 };let extraWall=null;
   const landingWidth = 0.063;
   const assemblyTime = 0.68;
   const restTime = 0.40;
@@ -231,7 +231,7 @@ InfinityPortals.speed={create:runnerState,update(s,dt){updateRunner(s,dt*Math.mi
     const r=InfinityRules.rng(InfinityRules.seed(level,29,5)),palette=['ink','red','wine','yellow','blue','violet','orange'];
     return [0,1,2].map((_,i)=>({x:[.54,.70,.86][i]+(r()-.5)*.032,pieces:Array.from({length:4+Math.min(3,Math.floor(level/6))},(_,j)=>{const a=r()*6.28,form=['rectangle','circle','triangle'][Math.floor(r()*3)],w=.018+r()*.053,h=.018+r()*.07;return {form,color:palette[Math.floor(r()*palette.length)],w,h,from:[(j%3-1)*.025,.016+Math.floor(j/3)*.035,a],to:[(r()-.5)*.07,.035+j*.023,a+(r()-.5)*1.5]};})}));
   }
-  function configure(level){const r=InfinityRules.rng(InfinityRules.seed(level,29,6));gravity=level>=21?.83+r()*.10:.92;wall.y=.49+r()*.045;wall.h=ground-wall.y;groups=composition(level);}
+  function configure(level){const r=InfinityRules.rng(InfinityRules.seed(level,29,6));gravity=level>=21?.83+r()*.10:.92;wall.y=.49+r()*.045;wall.h=ground-wall.y;groups=composition(level);extraWall=level>=11?{x:.46,y:.65+r()*.02,w:.02,h:0}:null;if(extraWall)extraWall.h=ground-extraWall.y;}
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
   const bounded = (value, min, max, fallback) => Number.isFinite(value) ? clamp(value, min, max) : fallback;
   const inside = (p, r) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
@@ -288,13 +288,11 @@ InfinityPortals.speed={create:runnerState,update(s,dt){updateRunner(s,dt*Math.mi
     };
   }
 
-  function inWall(p) {
-    return p.x + radius >= wall.x && p.x - radius <= wall.x + wall.w && p.y + radius >= wall.y;
-  }
+  function wallAt(p){return [wall,extraWall].filter(Boolean).find(w=>p.x+radius>=w.x&&p.x-radius<=w.x+w.w&&p.y+radius>=w.y);}
+  function inWall(p){return !!wallAt(p);}
 
-  function groupAt(x, hit) {
-    return groups.findIndex((group, i) => !hit[i] && Math.abs(group.x - x) <= landingWidth);
-  }
+  function groupX(group,i,state){return group.x+(state?.level>=6?.012*Math.sin((state.phase||0)*1.3+i*2):0);}
+  function groupAt(x,hit,state){return groups.findIndex((group,i)=>!hit[i]&&Math.abs(groupX(group,i,state)-x)<=landingWidth);}
 
   function aimAt(state) {
     const dx = state.target.x - origin.x;
@@ -306,7 +304,7 @@ InfinityPortals.speed={create:runnerState,update(s,dt){updateRunner(s,dt*Math.mi
   }
 
   function landing(state, x, reason = '') {
-    const group = reason ? -1 : groupAt(x, state.hit);
+    const group = reason ? -1 : groupAt(x,state.hit,state);
     state.shot = null;
     state.landing = { x, group, reason, age: 0 };
     state.notice = group >= 0 ? 'СБОРКА' : reason === 'wall' ? 'ПОДНИМИ ДУГУ' : 'ЦЕЛЬСЯ В ДЕТАЛИ';
@@ -338,12 +336,10 @@ InfinityPortals.speed={create:runnerState,update(s,dt){updateRunner(s,dt*Math.mi
     const before = position(shot);
     shot.time += dt;
     const next = position(shot);
-    if (inWall(next)) {
-      if (before.y + radius < wall.y) {
-        const edge = next.x < wall.x + wall.w / 2 ? wall.x - radius : wall.x + wall.w + radius;
-        fall(shot, edge, wall.y - radius, 'wall', next.x);
-      } else {
-        fall(shot, wall.x - radius, Math.min(next.y, ground - radius), 'wall');
+    const hitWall=wallAt(next);if(hitWall){
+      if(before.y+radius<hitWall.y){const edge=next.x<hitWall.x+hitWall.w/2?hitWall.x-radius:hitWall.x+hitWall.w+radius;fall(shot,edge,hitWall.y-radius,'wall',next.x);
+      }else{
+        fall(shot,hitWall.x-radius,Math.min(next.y,ground-radius),'wall');
       }
     } else if (next.x + radius >= 1) {
       fall(shot, 1 - radius, Math.min(next.y, ground - radius), 'edge');
@@ -403,11 +399,11 @@ InfinityPortals.speed={create:runnerState,update(s,dt){updateRunner(s,dt*Math.mi
       if (oldLanding && Number.isFinite(oldLanding.x) && Number.isFinite(oldLanding.age)) {
         const reason = ['wall', 'edge'].includes(oldLanding.reason) ? oldLanding.reason : '';
         const x = clamp(oldLanding.x, radius, 1 - radius);
-        const group = reason ? -1 : groupAt(x, hit);
+        const group = reason ? -1 : groupAt(x,hit,saved);
         rest = { x, group, reason, age: clamp(oldLanding.age, 0, group >= 0 ? assemblyTime : restTime) };
       }
       return {
-        hit, score: hit.filter(Boolean).length, high: saved?.high === true,
+        hit, score: hit.filter(Boolean).length, high: saved?.high === true,phase:bounded(saved?.phase,0,1e9,0),
         angle: bounded(saved?.angle, 0.04, 1.48, 0.57),
         speed: bounded(saved?.speed, minSpeed, maxSpeed, 0.96),
         target: saved?.target && Number.isFinite(saved.target.x)
@@ -417,13 +413,14 @@ InfinityPortals.speed={create:runnerState,update(s,dt){updateRunner(s,dt*Math.mi
       };
     },
     update(state, dt) {
+      if(!state.shot&&!state.landing&&!state.target)state.phase+=dt;
       if (state.landing) {
         const rest = state.landing;
         rest.age += dt;
         if (rest.age < (rest.group >= 0 ? assemblyTime : restTime)) return;
         if (rest.group >= 0) {
           state.hit[rest.group] = true;
-          state.score++;
+          state.score++;state.target=null;
           state.notice = 'СОБРАНО';
         }
         state.landing = null;
@@ -440,11 +437,11 @@ InfinityPortals.speed={create:runnerState,update(s,dt){updateRunner(s,dt*Math.mi
       ctx.save();
       ctx.fillStyle = COLORS.ink;
       ctx.fillRect(area.x, y(ground), area.w, 2);
-      box(ctx, { x: x(wall.x), y: y(wall.y), w: wall.w * area.w, h: wall.h * area.w }, COLORS.wine);
+      for(const b of [wall,extraWall].filter(Boolean))box(ctx,{x:x(b.x),y:y(b.y),w:b.w*area.w,h:b.h*area.w},COLORS.wine);
       ctx.fillStyle = COLORS.ink;
       ctx.fillRect(x(0.06), y(origin.y + radius), area.w * 0.12, y(ground) - y(origin.y + radius));
-      for (const [i, group] of groups.entries()) {
-        const progress = state.hit[i] ? 1 : state.landing?.group === i ? state.landing.age / assemblyTime : 0;
+      for (const [i, base] of groups.entries()) {
+        const group={...base,x:groupX(base,i,state)};const progress = state.hit[i] ? 1 : state.landing?.group === i ? state.landing.age / assemblyTime : 0;
         const eased = 1 - (1 - progress) ** 3;
         ctx.fillStyle = state.hit[i] ? COLORS.ink : COLORS.blue;
         ctx.fillRect(x(group.x - landingWidth), y(ground) + 2, 2 * landingWidth * area.w, 3);
@@ -482,7 +479,7 @@ InfinityPortals.speed={create:runnerState,update(s,dt){updateRunner(s,dt*Math.mi
       } else if (action === 'tap' && point && inside(point, area)) {
         const x = (point.x - area.x) / area.w;
         const group = groupAt(x, state.hit);
-        state.target = { x: group >= 0 ? groups[group].x : clamp(x, wall.x + wall.w + radius, 1 - radius) };state.high=true;
+        state.target = { x: group >= 0 ? groupX(groups[group],group,state) : clamp(x, wall.x + wall.w + radius, 1 - radius) };state.high=true;
         aimAt(state);
       } else {
         const move = action.replace(/^swipe/, '').toLowerCase();
