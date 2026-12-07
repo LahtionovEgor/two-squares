@@ -63,6 +63,7 @@
       const size = 28 * scale;
       const jump = Math.sin(Math.PI * state.jump / 0.66) * 55 * scale;
       const conductor=state.time / beatSeconds;
+      if(state.jump>0){ctx.strokeStyle=COLORS.blue;ctx.lineWidth=2;ctx.beginPath();ctx.arc(marker,ground-size/2-jump,size*(1.1-state.jump/1.5),0,Math.PI*2);ctx.stroke();}
 
       ctx.fillStyle = COLORS.ink;
       ctx.fillRect(0, ground, view.w, 3);
@@ -178,6 +179,13 @@
           size:box.size*.20,type,color:colors[index+1],eyes:true});
       });
 
+      if(state.score===this.goal){
+        const cx=view.w/2,cy=box.y+box.size,unit=box.size*.31;
+        ctx.save();ctx.translate(cx,cy);ctx.rotate(-.16);
+        ctx.fillStyle=COLORS.yellow;ctx.beginPath();ctx.arc(0,-unit*.6,unit*2.15,0,Math.PI*2);ctx.fill();
+        for(let i=0;i<targets.length;i++){fragment(ctx,(i%3-1)*unit*1.6,(Math.floor(i/3)-.5)*unit*1.6,unit*.8,targets[i],colors[i],false);}
+        ctx.restore();return;
+      }
       for (let i = 0; i < targets.length; i++) {
         const x = box.x + (box.size + box.gap) * (i % 3);
         const y = box.y + (box.size + box.gap) * Math.floor(i / 3);

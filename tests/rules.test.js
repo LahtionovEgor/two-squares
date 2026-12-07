@@ -59,7 +59,8 @@ game.listenTouches();
 const pointer = (type, x, t, y = 130, pointerId = 1) =>
   pointers[type]({ type, clientX: x, clientY: y, timeStamp: t, pointerId, button: 0 });
 pointer('pointerdown', 80, 0, 60);
-pointer('pointermove', 160, 10, 60);
+assert.equal(game.stick.active, true, 'free Canvas above HUD boundary accepts input');
+pointer('pointerup', 80, 10, 60);
 assert.equal(game.stick.active, false);
 pointer('pointerdown', 100, 100);
 pointer('pointermove', 180, 110, 130, 2);

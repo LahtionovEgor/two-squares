@@ -72,12 +72,16 @@
   }
   function feel(kind){try{Game.feel(kind);}catch(e){}}
   function sound(){if(progress.sound){try{blip();}catch(e){}}}
+  function rhythmTone(freq,duration=.12){
+    if(!progress.sound)return;
+    try{const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;audio=audio||new Ctx();if(audio.state==='suspended')audio.resume();const t=audio.currentTime,osc=audio.createOscillator(),gain=audio.createGain();osc.type='triangle';osc.frequency.value=freq;gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.09,t+.008);gain.gain.exponentialRampToValueAtTime(.0001,t+duration);osc.connect(gain);gain.connect(audio.destination);osc.start(t);osc.stop(t+duration+.01);}catch(e){}
+  }
   const panel=(id,body)=>{const s=document.createElement('section');s.id=id;s.className='screen mvp-panel';s.innerHTML=body;document.body.append(s);};
   panel('choose','<h2 class="cap-title">КЕМ <em>ИГРАЕШЬ?</em></h2><p class="cap-sub">квадраты разные — выбери своего</p><div class="mvp-choices"><button class="mvp-choice" id="pickBlack"><i style="background:var(--ink)"></i><b>ЧЁРНЫЙ</b><span>тяжёлый · 4 клетки/с</span></button><button class="mvp-choice" id="pickRed"><i style="background:var(--red)"></i><b>КРАСНЫЙ</b><span>лёгкий · 5 клеток/с</span></button></div><div class="stage"></div><button class="btn btn-red" id="chooseGo">ПОЛЕТЕЛИ!</button><button class="btn btn-note" id="chooseBack">МЕНЮ</button>');
   panel('map','<h2 class="cap-title">КАРТА <em>МИРА</em></h2><p class="cap-sub" id="mapCount"></p><div id="mapGrid"></div><div id="mapActions" role="group"><button class="btn btn-red" id="mapContinue">ИГРАТЬ</button><button class="btn btn-note" id="mapReplay" hidden>ЗАНОВО</button></div><div class="stage"></div><button class="btn btn-note" id="mapBack">МЕНЮ</button>');
   panel('result','<h2 class="cap-title"><span id="resultHeading"></span> <em id="resultAccent"></em></h2><p class="cap-sub" id="resultZone"></p><div class="mvp-art" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h3 class="cap-title" id="resultTitle"></h3><p class="small" id="resultStats"></p><div class="stage"></div><button class="btn btn-red" id="resultNext">К КАРТЕ →</button><button class="btn btn-note" id="resultContinue">ВЕРНУТЬСЯ В ЗОНУ</button><button class="btn btn-note" id="resultReplay">ПРОЙТИ ЕЩЁ РАЗ</button>');
   $('worldHud').insertAdjacentHTML('afterend','<div id="mvpTools"><button class="btn btn-red" id="worldNext" hidden>ДАЛЬШЕ →</button></div>');
-  const css=document.createElement('link');css.rel='stylesheet';css.href='src/mvp.css?v=8';document.head.append(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href='src/mvp.css?v=9';document.head.append(css);
   function refreshChoice(){
     $('pickRed').setAttribute('aria-pressed',String(progress.kind==='red'));
     $('pickBlack').setAttribute('aria-pressed',String(progress.kind==='black'));
@@ -89,6 +93,8 @@
     $('mapCount').textContent='Построек '+count+' из '+Rules.buildingCount+
       (progress.finale?' · история завершена':'');
     $('mapGrid').textContent='';
+    $('mapGrid').dataset.count=count;
+    $('mapGrid').insertAdjacentHTML('beforeend','<svg class="map-lines" viewBox="0 0 300 400" preserveAspectRatio="none" aria-hidden="true"><path d="M150 45L75 150L225 150L150 45 M75 150L50 250L150 250L250 250L225 150 M50 250L150 350L250 250 M150 250V350"/></svg>');
     for(const id of Rules.zoneIds){
       const {title}=CampaignZones[id];
       const b=document.createElement('button');
@@ -98,6 +104,7 @@
       b.innerHTML='<i class="map-shape shape-'+id+'" aria-hidden="true"></i><span></span><small></small>';
       b.querySelector('span').textContent=title.toUpperCase();
       const complete=completed(id);
+      if(complete&&Rules.rewardIds.includes(id))b.querySelector('i').innerHTML='<b></b><b></b><b></b>';
       if(complete)b.classList.add('completed');
       b.querySelector('small').textContent=complete?'Пройдено':b.disabled
         ?'Нужно построек: '+Rules.requiredBuildings(id)
@@ -110,7 +117,7 @@
   function selectMapZone(id){
     if(!canEnter(id))id=0;
     selectedZone=id;
-    for(const card of $('mapGrid').children){
+    for(const card of $('mapGrid').querySelectorAll('button[data-zone]')){
       const selected=Number(card.dataset.zone)===id;
       card.classList.toggle('selected',selected);
       card.setAttribute('aria-pressed',String(selected));
@@ -139,7 +146,7 @@
   $('pickBlack').onclick=()=>{progress.kind='black';persist();refreshChoice();};
   $('chooseGo').onclick=()=>loadZone(0);
   $('btnSoundToggle').onclick=()=>{progress.sound=!progress.sound;persist();refreshChoice();if(progress.sound)sound();};
-  $('resultNext').onclick=()=>showScreen('map');
+  $('resultNext').onclick=()=>{showScreen('map');const tile=$('mapGrid').querySelector('[data-zone="'+zone+'"]');if(tile){tile.classList.add('new-reward');}};
   $('resultContinue').onclick=()=>loadZone(zone);
   $('resultReplay').onclick=()=>loadZone(zone,true);
   $('worldNext').onclick=finish;
@@ -205,19 +212,37 @@
     document.activeElement?.blur();
     keys.clear();refresh();snapshot();showTutorial(false);
   }
-  const tutorialKey='two-squares-tutorial-v1';
+  const tutorialKey='two-squares-tutorial-v2';
   let tutorialSeen={}; try{tutorialSeen=JSON.parse(localGet(tutorialKey)||'{}')||{};}catch(e){}
   const tutorial=document.createElement('div'); tutorial.id='tutorial'; tutorial.hidden=true;
-  tutorial.innerHTML='<div class="tutorial-box"><div class="tutorial-demo" aria-hidden="true"><i></i><b>→</b><span></span></div><h2 class="cap-title" id="tutorialTitle"></h2><p id="tutorialText"></p><button class="btn btn-red" id="tutorialGo">ПОНЯТНО →</button></div>';
+  tutorial.innerHTML='<div class="tutorial-box"><div class="tutorial-demo" id="practice" tabindex="0" role="button" aria-label="Тренировка действия"><i></i><b>→</b><span></span></div><p id="practiceStatus" role="status"></p><h2 class="cap-title" id="tutorialTitle"></h2><p id="tutorialText"></p><button class="btn btn-red" id="tutorialGo">НАЧАТЬ →</button><button class="btn btn-note" id="tutorialSkip">Пропустить</button></div>';
   $('world').append(tutorial);
+  const practice=$('practice');let practiceStart=null,practicePhase=0,practiceAt=0,practiceReady=false;
+  const practicePrompts={0:'Проведи квадрат вправо, затем сделай резкий свайп.',1:'Проведи квадрат вправо, чтобы обойти препятствие.',2:'Проведи квадрат к синему кругу.',4:'Смахни в сторону, затем коснись поля для прыжка.',5:'Коснись цели, затем коснись ещё раз для пуска.',6:'Коснись поля, когда метка станет синей.',7:'Коснись фигуры трижды, чтобы повернуть её по контуру.'};
+  function practiceDone(){practiceReady=true;practice.classList.add('passed');$('practiceStatus').textContent='Действие выполнено';$('tutorialGo').disabled=false;feel('success');}
+  function practiceAction(dx,dy,ms){
+    if(tutorial.hidden||practiceReady)return;
+    const dist=Math.hypot(dx,dy);
+    if(zone===0){if(!practicePhase&&dist>=25){practicePhase=1;$('practiceStatus').textContent='Теперь резко смахни';practice.classList.add('step-two');}else if(practicePhase&&dist>=35&&dist/Math.max(1,ms)>.35)practiceDone();}
+    else if(zone===1||zone===2){if(dist>=25)practiceDone();}
+    else if(zone===4){if(!practicePhase&&Math.abs(dx)>=25){practicePhase=1;practice.classList.add('step-two');$('practiceStatus').textContent='Теперь коснись для прыжка';}else if(practicePhase&&dist<15)practiceDone();}
+    else if(zone===5||zone===7){if(dist<15){practicePhase++;practice.style.setProperty('--turn',practicePhase*90+'deg');if(practicePhase>=(zone===5?2:3))practiceDone();else $('practiceStatus').textContent=zone===5?'Теперь пуск':'Поверни ещё';}}
+    else if(zone===6&&dist<15){const phase=(performance.now()-practiceAt)%1000;if(phase>=350&&phase<=650)practiceDone();else $('practiceStatus').textContent='Попробуй на синей метке';}
+  }
+  practice.addEventListener('pointerdown',e=>{practiceStart={x:e.clientX,y:e.clientY,t:performance.now()};try{practice.setPointerCapture(e.pointerId);}catch(err){}});
+  practice.addEventListener('pointercancel',()=>{practiceStart=null;});
+  practice.addEventListener('pointerup',e=>{if(!practiceStart)return;practiceAction(e.clientX-practiceStart.x,e.clientY-practiceStart.y,performance.now()-practiceStart.t);practiceStart=null;});
+  practice.addEventListener('keydown',e=>{if(['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Space','Enter'].includes(e.code)){e.preventDefault();practiceAction(e.code.startsWith('Arrow')?60:0,0,80);}});
   function showTutorial(force){
     if(!force&&(tutorialSeen[zone]||zoneReady()))return;
     $('tutorialTitle').textContent=CampaignZones[zone].title.toUpperCase();
     $('tutorialText').textContent=({0:'Веди пальцем по полю. Резко ускорь палец для рывка. Собери 100 энергии и 5 букв.',1:'Собери 100 энергии и 4 из 6 букв. Избегай клякс и тёмных фигур. Краска защищает 6 секунд.',2:'Собери 16 синих кругов меньше тебя. Веди пальцем, избегай тёмных кругов.',4:'Смахни в сторону для смены полосы. Коснись для прыжка. Фиолетовый знак усиливает прыжок.',5:'Настрой угол и силу, запусти квадрат и приземлись у трёх групп деталей.',6:'Коснись экрана, когда фигура пересекает черту. Сделай 12 прыжков в такт.',7:'Касайся фрагментов, чтобы повернуть их до совпадения с контуром.'})[zone];
     tutorial.dataset.zone=zone; tutorial.hidden=false; Game.setPaused(true);
-    $('tutorialGo').focus();
+    practicePhase=0;practiceReady=false;practiceStart=null;practice.className='tutorial-demo';practice.style.setProperty('--turn','0deg');practiceAt=performance.now();
+    $('practiceStatus').textContent=practicePrompts[zone];$('tutorialGo').disabled=true;practice.focus();
   }
-  $('tutorialGo').onclick=()=>{tutorialSeen[zone]=true;localSet(tutorialKey,JSON.stringify(tutorialSeen));tutorial.hidden=true;Game.setPaused(false);$('tutorialGo').blur();};
+  const closeTutorial=()=>{tutorialSeen[zone]=true;localSet(tutorialKey,JSON.stringify(tutorialSeen));tutorial.hidden=true;Game.setPaused(false);document.activeElement?.blur();};
+  $('tutorialGo').onclick=closeTutorial;$('tutorialSkip').onclick=closeTutorial;
   function zoneReady(){
     return campaign?campaign.score>=CampaignModes[zone].goal
       :Rules.ready(zone,Game.stats.taken,letters.filter(l=>l.taken).length);
@@ -287,7 +312,7 @@
   }
   function applyCampaignChange(score,lives){
     if(campaign.score===score&&campaign.lives===lives)return;
-    if(campaign.score>score){feel('light');sound();}
+    if(campaign.score>score){feel('light');if(zone===6)rhythmTone(880,.16);else sound();}
     else if(campaign.lives!==lives)feel('error');
     refresh();
     snapshot();
@@ -298,7 +323,7 @@
     const {score,lives}=campaign;
     const started=campaign.started;
     mode.input?.(campaign,action,point,campaignView());
-    if(!started&&campaign.started)sound();
+    if(!started&&campaign.started){if(zone===6)rhythmTone(440);else sound();}
     applyCampaignChange(score,lives);
   }
   window.addEventListener('keydown',e=>{
@@ -353,7 +378,7 @@
       elapsed+=dt;
       const {score,lives,pulse}=campaign;
       CampaignModes[zone].update(campaign,dt,campaignDirection());
-      if(campaign.pulse!==pulse)sound();
+      if(campaign.pulse!==pulse){if(zone===6)rhythmTone(campaign.pulse%4===0?220:330,.065);else sound();}
       applyCampaignChange(score,lives);
       if(elapsed-savedAt>=1)snapshot();
       return;
@@ -386,7 +411,7 @@
     }
     const view=campaignView();
     ctx.save();
-    if(zone!==2)drawCampaignGrid(ctx,view,elapsed,zone===4);
+    if(zone!==2)drawCampaignGrid(ctx,view,elapsed,zone);
     CampaignModes[zone].draw(campaign,ctx,view);
     ctx.restore();
   };
@@ -420,7 +445,8 @@
     for(const e of enemies){
       if(e.type!=='blot'){
         drawFigure(ctx,{x:x(e),y:y(e),type:e.type,size:34,color:elapsed<paintUntil?COLORS.violet:COLORS.wine,
-          angle:Math.sin(elapsed*2+e.phase)*.42,eyes:true});
+          angle:Math.sin(elapsed*2+e.phase)*.42,eyes:false});
+        ctx.strokeStyle=COLORS.ink;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(x(e)-6,y(e)+6);ctx.lineTo(x(e),y(e)-6);ctx.lineTo(x(e)+6,y(e)+6);ctx.stroke();
         continue;
       }
       ctx.save();ctx.translate(x(e),y(e));ctx.rotate(elapsed*.35+e.phase);ctx.strokeStyle=elapsed<paintUntil?COLORS.wine:COLORS.ink;ctx.lineWidth=5;
@@ -445,7 +471,7 @@
     if(target&&(x(target)<24||x(target)>w-24||y(target)<Game.hudBottom+24||y(target)>h-90)){
       const dx=target.x-h0.x,dy=target.y-h0.y,angle=Math.atan2(dy,dx);
       const px=Rules.clamp(w/2+Math.cos(angle)*Math.min(w,h)*.35,22,w-22),py=Rules.clamp(h/2+Math.sin(angle)*Math.min(w,h)*.35,Game.hudBottom+22,Math.max(Game.hudBottom+22,h-105));
-      ctx.save();ctx.translate(px,py);ctx.rotate(angle);ctx.fillStyle=COLORS.red;ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-8,-8);ctx.lineTo(-8,8);ctx.closePath();ctx.fill();ctx.restore();
+      ctx.save();ctx.translate(px,py);ctx.rotate(angle);ctx.strokeStyle=COLORS.blue;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(-8,-8);ctx.lineTo(-3,0);ctx.lineTo(-8,8);ctx.closePath();ctx.stroke();ctx.restore();
     }
   };
   refreshChoice();

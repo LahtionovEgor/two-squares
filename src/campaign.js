@@ -12,8 +12,9 @@ const CampaignZones = [
   { title: 'Победа над солнцем' },
 ];
 
-function drawCampaignGrid(ctx, view, time, fast) {
-  const size = 40;
+function drawCampaignGrid(ctx, view, time, zone) {
+  const fast=zone===4;
+  const size=zone===6?32:zone===5?56:40;
   const x = (time * (fast ? 12 : 4)) % size;
   const y = (time * (fast ? 22 : 6)) % size;
   ctx.strokeStyle = '#D6CDBC';
@@ -21,11 +22,12 @@ function drawCampaignGrid(ctx, view, time, fast) {
   ctx.beginPath();
   for (let column = x; column < view.w; column += size) {
     ctx.moveTo(column, 0);
-    ctx.lineTo(column, view.h);
+    ctx.lineTo(column+(zone===5?view.h*.2:0), view.h);
   }
   for (let row = y; row < view.h; row += size) {
+    if(zone===4)continue;
     ctx.moveTo(0, row);
-    ctx.lineTo(view.w, row);
+    ctx.lineTo(view.w, row+(zone===5?-view.w*.15:0));
   }
   ctx.stroke();
 }

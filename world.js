@@ -124,6 +124,7 @@ const World = {
     ctx.fillRect(max - left + 20, -top - 22, 2, max + 44);
 
     // 3. Украшения
+    ctx.save();ctx.globalAlpha=.22;
     for (const d of this.DECOR) {
       if (d.kind === 'circle') {
         if (!seen((d.x - d.r) * c, (d.y - d.r) * c, d.r * 2 * c, d.r * 2 * c)) continue;
@@ -141,6 +142,7 @@ const World = {
       }
     }
 
+    ctx.restore();
     // 4. Препятствия: светлые плиты в рамке и чёрные палки
     for (const r of this.walls) {
       if (!seen(r.x, r.y, r.w, r.h)) continue;

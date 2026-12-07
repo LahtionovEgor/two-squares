@@ -379,7 +379,7 @@ const Game = {
 
     // Линии скорости за летящим квадратом (как в ролике): три штриха сзади
     if (h.dash > 0) {
-      ctx.strokeStyle = '#E3A49C';
+      ctx.strokeStyle = h.kind === 'black' ? '#82796D' : '#E3A49C';
       ctx.lineWidth = 3;
       ctx.beginPath();
       [-10, 0, 10].forEach((o, i) => {
@@ -394,8 +394,12 @@ const Game = {
 
     // Герой: чуть наклоняется по ходу движения — «живой»
     const p = HEROES[h.kind];
-    const tilt = (h.vx / (p.speed * World.CELL)) * 0.14 + Math.sin(this.time * 2.1) * 0.03;
-    drawSquare(ctx, x, y, size, p.color, tilt);
+    const red = h.kind === 'red';
+    const speed = Math.min(1, Math.hypot(h.vx,h.vy)/(p.speed*World.CELL));
+    const tilt = h.vx/(p.speed*World.CELL)*(red?.24:.07);
+    ctx.save();ctx.translate(x,y);ctx.rotate(tilt);
+    ctx.scale(1+speed*(red?.07:.025),1-speed*(red?.06:.025));
+    ctx.fillStyle=p.color;ctx.fillRect(-size/2,-size/2,size,size);ctx.restore();
 
   },
 };

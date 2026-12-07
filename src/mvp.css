@@ -453,3 +453,35 @@
 #result.celebrate .mvp-art i:nth-child(4) { animation-delay:.36s; }
 @keyframes assemble { from { opacity:0;translate:0 35px;scale:.35; } to { opacity:1;translate:0 0;scale:1; } }
 @media(prefers-reduced-motion:reduce) { .tutorial-demo i,#result.celebrate .mvp-art i { animation:none; } }
+
+/* Build 10: composition, practice, motion */
+#mapGrid { position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));grid-template-areas:". . white white . ." "black black black circles circles circles" "speed speed proun proun rhythm rhythm" ". final final final final .";gap:6px;max-width:640px;margin-inline:auto; }
+#mapGrid .map-lines { position:absolute;inset:0;width:100%;height:100%;pointer-events:none; }
+.map-lines path { fill:none;stroke:var(--gray);stroke-width:1;stroke-dasharray:3 5;opacity:.38; }
+#mapGrid .map-tile { position:relative;min-height:84px; background:var(--paper);font-size:clamp(10px,2.9vw,13px);padding:4px 2px; }
+#mapGrid .map-tile[data-zone="0"]{grid-area:white}#mapGrid .map-tile[data-zone="1"]{grid-area:black}#mapGrid .map-tile[data-zone="2"]{grid-area:circles}#mapGrid .map-tile[data-zone="4"]{grid-area:speed}#mapGrid .map-tile[data-zone="5"]{grid-area:proun}#mapGrid .map-tile[data-zone="6"]{grid-area:rhythm}#mapGrid .map-tile[data-zone="7"]{grid-area:final}
+#mapGrid .map-tile small{font-size:clamp(10px,2.7vw,12px);}
+#mapGrid .map-tile.completed .map-shape { position:relative;clip-path:none;transform:none;width:42px;height:40px;background:none;border:0;border-radius:0; }
+.map-shape b { position:absolute;display:block;background:var(--ink); }
+.shape-1 b:nth-child(1){inset:35% 12% 0;background:var(--red)}.shape-1 b:nth-child(2){inset:0 0 55%;background:var(--red);clip-path:polygon(50% 0,100% 100%,0 100%)}.shape-1 b:nth-child(3){inset:65% 42% 0;background:var(--light)}
+.shape-2 b:nth-child(1){inset:30% 10% 0;border-radius:50%}.shape-2 b:nth-child(2){inset:10% 25% 35%;background:var(--red);border-radius:50%}.shape-2 b:nth-child(3){inset:0 36% 70%;background:var(--yellow);border-radius:50%}
+.shape-4 b:nth-child(1){inset:15% 0 25%;background:var(--red);clip-path:polygon(0 80%,42% 0,58% 0,100% 80%,100% 100%,58% 32%,42% 32%,0 100%)}.shape-4 b:nth-child(2){inset:65% 0 20%}.shape-4 b:nth-child(3){inset:80% 18% 0;background:var(--orange)}
+.shape-5 b:nth-child(1){inset:15% 25% 20%;background:var(--blue);transform:rotate(28deg)}.shape-5 b:nth-child(2){inset:43% 0 40%;transform:rotate(-30deg)}.shape-5 b:nth-child(3){inset:8% 45% 72% 5%;background:var(--red);transform:rotate(-30deg)}
+.shape-6 b:nth-child(1){inset:40% 75% 0 5%}.shape-6 b:nth-child(2){inset:22% 43% 0 37%;background:var(--red)}.shape-6 b:nth-child(3){inset:0 8% 0 70%;background:var(--blue)}
+.new-reward .map-shape{animation:map-arrival .8s cubic-bezier(.15,.8,.2,1) both}
+@keyframes map-arrival{from{scale:.25;rotate:-20deg;opacity:0}to{scale:1;rotate:0;opacity:1}}
+#practice { position:relative;touch-action:none;cursor:pointer;background:var(--paper);border:1px dashed var(--gray);overflow:hidden;height:92px; }
+#practice i{animation:none;transform:rotate(var(--turn,0deg));transition:transform .25s;}
+#practice.step-two i{transform:translateX(26px) rotate(12deg)}
+#practice.passed i{transform:translateX(26px) rotate(var(--turn,0deg));background:var(--blue)}
+#practiceStatus{font-size:13px;font-weight:700;color:var(--red-text);min-height:36px;margin:6px 0}
+#tutorialGo:disabled{opacity:.45}
+#tutorial[data-zone="6"] #practice span{animation:practice-beat 1s linear infinite;background:var(--ink);width:24px;height:24px}
+@keyframes practice-beat{0%,34%,66%,100%{background:var(--ink)}35%,65%{background:var(--blue)}}
+#tutorial[data-zone="7"] #practice i{clip-path:polygon(0 0,50% 0,50% 50%,100% 50%,100% 100%,0 100%)}
+#tutorial[data-zone="7"] #practice span{width:28px;height:28px;border:2px dashed var(--ink);background:none;border-radius:0}
+#result.celebrate .mvp-art i{animation-duration:1.35s}
+#result[data-zone="7"] .mvp-art{width:min(86vw,350px);margin-top:22px}
+#result[data-zone="7"] .cap-title{font-size:clamp(22px,6vw,36px)}
+@media(max-height:650px){#mapGrid .map-tile{min-height:68px}#mapGrid .map-tile .map-shape{width:24px;height:24px}#mapGrid .map-tile.completed .map-shape{width:34px;height:32px}}
+@media(prefers-reduced-motion:reduce){.new-reward .map-shape,#result.celebrate .mvp-art i{animation:none}#practice i{transition:none}}
