@@ -229,13 +229,13 @@ body {
 
 <!-- Карта и движок. При изменении файла увеличивайте номер ?v= -->
 <script src="world.js?v=2"></script>
-<script src="game.js?v=5"></script>
+<script src="game.js?v=6"></script>
 
 <script>
 'use strict';
 // Сборка: увеличиваем при каждой выкладке — видно на экране «Проверка»,
 // так легко понять, что Telegram уже показывает новую версию.
-const BUILD = '6 · MVP 0.1 · 07.12.2026';
+const BUILD = '7 · 0.2 · 07.12.2026';
 
 // ===================== Telegram =====================
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -498,7 +498,11 @@ window.addEventListener('resize', layout);
 // Когда шрифты догрузятся, высота титула может чуть измениться — пересчитаем землю
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
 </script>
-<script src="src/rules.js?v=3"></script>
-<script src="src/mvp.js?v=6"></script>
+<script src="src/rules.js?v=4"></script>
+<script src="src/campaign.js?v=1"></script>
+<script src="src/zones-motion.js?v=1"></script>
+<script src="src/zones-construction.js?v=1"></script>
+<script src="src/zones-finale.js?v=1"></script>
+<script src="src/mvp.js?v=7"></script>
 </body>
 </html>

@@ -60,6 +60,7 @@ const Game = {
   stats: { energy: 0, lives: 3, taken: 0 }, // энергия до 100, жизни, всего собрано
   onChange: null,   // index.html: обновить титры
   onFeel: null,     // index.html: вибрация ('light', 'success' …)
+  onGesture: null,  // дискретные действия отдельных зон
 
   // Запуск: находим холст, подгоняем размер, делаем бумагу, крутим кадры
   init(canvas) {
@@ -215,7 +216,7 @@ const Game = {
   listenTouches() {
     const cv = this.canvas;
     const s = this.stick;
-    const playing = () => this.scene === 'world' && !this.paused && this.hero;
+    const playing = () => this.scene === 'world' && !this.paused && (this.hero || this.onGesture);
 
     cv.addEventListener('pointerdown', (e) => {
       if (!playing() || s.active || e.button !== 0 || e.clientY < this.hudBottom) return;
@@ -238,7 +239,17 @@ const Game = {
       const dx = e.clientX - s.ox, dy = e.clientY - s.oy;
       const len = Math.hypot(dx, dy);
       const quick = performance.now() - s.t0 < CONTROL.flickTime;
-      if (playing() && e.type === 'pointerup' && quick && len > CONTROL.flickDist) this.dash(dx / len, dy / len);
+      if (!playing() || e.type !== 'pointerup') return;
+      if (this.onGesture) {
+        const point = { x: e.clientX, y: e.clientY, startX: s.ox, startY: s.oy };
+        if (len <= 12) this.onGesture('tap', point);
+        else if (len >= CONTROL.flickDist) {
+          const direction = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'Right' : 'Left') : (dy > 0 ? 'Down' : 'Up');
+          this.onGesture('swipe' + direction, point);
+        }
+      } else if (quick && len > CONTROL.flickDist) {
+        this.dash(dx / len, dy / len);
+      }
     };
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', up);
