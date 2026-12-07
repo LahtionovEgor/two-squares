@@ -1,0 +1,2 @@
+const assert=require('node:assert/strict');const R=require('../src/rules.js');
+assert.equal(R.ready(0,100,5),true);assert.equal(R.ready(0,99,5),false);assert.equal(R.ready(0,100,4),false);assert.equal(R.ready(1,100,4),true);assert.equal(R.ready(1,100,3),false);assert.equal(R.ready(2,200,6),false);assert.equal(R.paint(4,10),6);assert.equal(R.paint(11,10),0);assert.equal(R.hit({x:0,y:0},{x:3,y:4},6),true);assert.equal(R.hit({x:0,y:0},{x:3,y:4},5),false);console.log('10 rule assertions passed');
