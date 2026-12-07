@@ -76,8 +76,8 @@
   panel('choose','<h2 class="cap-title">КЕМ <em>ИГРАЕШЬ?</em></h2><p class="cap-sub">квадраты разные — выбери своего</p><div class="mvp-choices"><button class="mvp-choice" id="pickBlack"><i style="background:var(--ink)"></i><b>ЧЁРНЫЙ</b><span>тяжёлый · 4 клетки/с</span></button><button class="mvp-choice" id="pickRed"><i style="background:var(--red)"></i><b>КРАСНЫЙ</b><span>лёгкий · 5 клеток/с</span></button></div><div class="stage"></div><button class="btn btn-red" id="chooseGo">ПОЛЕТЕЛИ!</button><button class="btn btn-note" id="chooseBack">МЕНЮ</button>');
   panel('map','<h2 class="cap-title">КАРТА <em>МИРА</em></h2><p class="cap-sub" id="mapCount"></p><div id="mapGrid"></div><div id="mapActions" role="group"><button class="btn btn-red" id="mapContinue">ИГРАТЬ</button><button class="btn btn-note" id="mapReplay" hidden>ЗАНОВО</button></div><div class="stage"></div><button class="btn btn-note" id="mapBack">МЕНЮ</button>');
   panel('result','<h2 class="cap-title"><span id="resultHeading"></span> <em id="resultAccent"></em></h2><p class="cap-sub" id="resultZone"></p><div class="mvp-art" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h3 class="cap-title" id="resultTitle"></h3><p class="small" id="resultStats"></p><div class="stage"></div><button class="btn btn-red" id="resultNext">К КАРТЕ →</button><button class="btn btn-note" id="resultContinue">ВЕРНУТЬСЯ В ЗОНУ</button><button class="btn btn-note" id="resultReplay">ПРОЙТИ ЕЩЁ РАЗ</button>');
-  $('worldHud').insertAdjacentHTML('afterend','<div id="mvpTools"><button class="btn btn-note" id="worldMap">КАРТА</button><button class="btn btn-red" id="worldNext" hidden>ДАЛЬШЕ →</button></div>');
-  const css=document.createElement('link');css.rel='stylesheet';css.href='src/mvp.css?v=7';document.head.append(css);
+  $('worldHud').insertAdjacentHTML('afterend','<div id="mvpTools"><button class="btn btn-red" id="worldNext" hidden>ДАЛЬШЕ →</button></div>');
+  const css=document.createElement('link');css.rel='stylesheet';css.href='src/mvp.css?v=8';document.head.append(css);
   function refreshChoice(){
     $('pickRed').setAttribute('aria-pressed',String(progress.kind==='red'));
     $('pickBlack').setAttribute('aria-pressed',String(progress.kind==='black'));
@@ -122,7 +122,7 @@
   }
   // Existing showScreen is shared by the Telegram back button, pause and menu.
   showScreen=function(name){
-    if(current==='world'&&name!=='world')snapshot();
+    if(current==='world'&&name!=='world'){snapshot();$('tutorial').hidden=true;}
     keys.clear();
     original.screen(name);
     if(name==='map')refreshMap();
@@ -130,7 +130,8 @@
   };
   $('btnPlay').onclick=()=>{feel('medium');showScreen('choose');};
   $('btnMap').onclick=()=>showScreen('map');
-  $('worldMap').onclick=()=>showScreen('map');
+  $('pauseMap').onclick=()=>showScreen('map');
+  $('pauseHelp').onclick=()=>{ $('pause').hidden=true; Game.setPaused(false); showTutorial(true); };
   $('mapBack').onclick=$('chooseBack').onclick=()=>showScreen('menu');
   $('mapContinue').onclick=()=>loadZone(selectedZone);
   $('mapReplay').onclick=()=>loadZone(selectedZone,true);
@@ -202,8 +203,21 @@
     // Do not save new zone through the screen wrapper before fully switching.
     original.screen('world');
     document.activeElement?.blur();
-    keys.clear();refresh();snapshot();
+    keys.clear();refresh();snapshot();showTutorial(false);
   }
+  const tutorialKey='two-squares-tutorial-v1';
+  let tutorialSeen={}; try{tutorialSeen=JSON.parse(localGet(tutorialKey)||'{}')||{};}catch(e){}
+  const tutorial=document.createElement('div'); tutorial.id='tutorial'; tutorial.hidden=true;
+  tutorial.innerHTML='<div class="tutorial-box"><div class="tutorial-demo" aria-hidden="true"><i></i><b>→</b><span></span></div><h2 class="cap-title" id="tutorialTitle"></h2><p id="tutorialText"></p><button class="btn btn-red" id="tutorialGo">ПОНЯТНО →</button></div>';
+  $('world').append(tutorial);
+  function showTutorial(force){
+    if(!force&&(tutorialSeen[zone]||zoneReady()))return;
+    $('tutorialTitle').textContent=CampaignZones[zone].title.toUpperCase();
+    $('tutorialText').textContent=({0:'Веди пальцем по полю. Резко ускорь палец для рывка. Собери 100 энергии и 5 букв.',1:'Собери 100 энергии и 4 из 6 букв. Избегай клякс и тёмных фигур. Краска защищает 6 секунд.',2:'Собери 16 синих кругов меньше тебя. Веди пальцем, избегай тёмных кругов.',4:'Смахни в сторону для смены полосы. Коснись для прыжка. Фиолетовый знак усиливает прыжок.',5:'Настрой угол и силу, запусти квадрат и приземлись у трёх групп деталей.',6:'Коснись экрана, когда фигура пересекает черту. Сделай 12 прыжков в такт.',7:'Касайся фрагментов, чтобы повернуть их до совпадения с контуром.'})[zone];
+    tutorial.dataset.zone=zone; tutorial.hidden=false; Game.setPaused(true);
+    $('tutorialGo').focus();
+  }
+  $('tutorialGo').onclick=()=>{tutorialSeen[zone]=true;localSet(tutorialKey,JSON.stringify(tutorialSeen));tutorial.hidden=true;Game.setPaused(false);$('tutorialGo').blur();};
   function zoneReady(){
     return campaign?campaign.score>=CampaignModes[zone].goal
       :Rules.ready(zone,Game.stats.taken,letters.filter(l=>l.taken).length);
@@ -211,8 +225,8 @@
   function refresh(){
     if(loading||!active)return;
     const mode=CampaignModes[zone], goal=mode||Rules.zones[zone];
-    document.querySelector('.hud-num').textContent=zone===0?'ЦЕНТР':String(Rules.zoneIds.indexOf(zone));
-    document.querySelector('.hud-name').textContent=CampaignZones[zone].title.toUpperCase();
+    const metric={0:'Энергия',1:'Энергия',2:'Круги',4:'Ряды',5:'Детали',6:'Прыжки',7:'Фрагменты'}[zone];
+    $('worldHud').dataset.zone=zone; $('hudMetric').textContent=metric; $('hudMetric').classList.toggle('sr-only',zone<2);
     $('worldHud').classList.toggle('campaign-hud',!!campaign);
     $('hudEnergy').textContent=(campaign?campaign.score:Game.stats.taken)+' / '+goal.goal;
     const lives=$('hudLives'), n=Math.min(9,campaign?(campaign.lives||0):Game.stats.lives);
@@ -233,8 +247,8 @@
       slots.setAttribute('aria-label','Буквы: '+letters.filter(l=>l.taken).length+' из '+letters.length+'; нужно '+goal.required);
     }
     const ready=zoneReady();
-    $('hudHint').textContent=mode?(ready?'цель выполнена':mode.hint)
-      :zone===0?'собери энергию и 5 букв':'обходи кляксы · 4 буквы · краска 6 с';
+    $('hudLetterGoal').hidden=!!campaign||zone===0;
+    $('hudLetterGoal').textContent=zone===1?'Буквы '+letters.filter(l=>l.taken).length+' / 4':'';
     syncHudBounds();
     $('worldNext').hidden=!ready;
     $('worldNext').textContent=zone===0?'В ЧЁРНОЕ →':zone===7?'ФИНАЛ →':'ПОСТРОИТЬ →';
@@ -264,10 +278,11 @@
     $('resultStats').textContent=campaign?('Счёт '+campaign.score+'/'+CampaignModes[zone].goal+' · время '+time)
       :('Энергия '+Game.stats.taken+'/150 · буквы '+letters.filter(l=>l.taken).length+'/6 · время '+time);
     showScreen('result');
+    result.classList.remove('celebrate'); void result.offsetWidth; result.classList.add('celebrate');
   }
   function campaignView(){
     const top=Game.hudBottom+5;
-    const bottom=Math.max(top+1,$('mvpTools').getBoundingClientRect().top-8);
+    const bottom=Math.max(top+1,$('worldNext').hidden?Game.h-24:$('mvpTools').getBoundingClientRect().top-8);
     return {w:Game.w,h:Game.h,top,bottom,kind:progress.kind};
   }
   function applyCampaignChange(score,lives){
@@ -384,7 +399,7 @@
       const sx=x({x:gx*c}),sy=y({y:gy*c});
       if(visible(sx,sy,size)){
         ctx.save();
-        ctx.globalAlpha=.48;
+        ctx.globalAlpha=.22;
         drawFigure(ctx,{x:sx,y:sy,type,size,color:COLORS[color],angle:(gx%2-.9)*.35});
         ctx.restore();
       }

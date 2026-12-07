@@ -240,7 +240,7 @@ const Game = {
     };
 
     cv.addEventListener('pointerdown', (e) => {
-      if (!playing() || s.active || e.button !== 0 || e.clientY < this.hudBottom) return;
+      if (!playing() || s.active || e.button !== 0) return;
       s.active = true;
       s.id = e.pointerId;
       s.ox = s.x = e.clientX;

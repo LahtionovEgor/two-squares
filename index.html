@@ -184,13 +184,13 @@ body {
 <!-- ===== Мир: прозрачные титры А поверх движущегося мира на весь экран ===== -->
 <section id="world" class="screen">
   <div class="hud" id="worldHud">
-    <h2 class="hud-title"><span class="hud-num">ЦЕНТР</span> — <span class="hud-name">БЕЛОЕ</span></h2>
+    
     <button class="hud-pause" id="btnPause" aria-label="Пауза"><i></i><i></i></button>
-    <p class="hud-hint" id="hudHint"></p>
+    
     <div class="hud-stats">
       <span class="hud-lives" id="hudLives" aria-label="3 жизни"></span>
-      <span class="hud-energy"><i></i><span id="hudEnergy">0 / 100</span></span>
-      <span class="hud-letters" id="hudLetters" aria-label="Буквы: 0 из 5"></span>
+      <span class="hud-energy"><i></i><span id="hudEnergy">0 / 100</span><span id="hudMetric" class="sr-only">Энергия</span></span>
+      <span class="hud-letters" id="hudLetters" aria-label="Буквы: 0 из 5"></span><span id="hudLetterGoal"></span>
     </div>
   </div>
   <!-- Пауза -->
@@ -198,18 +198,18 @@ body {
     <div class="pause-box">
       <h2 class="cap-title"><em>ПАУЗА</em></h2>
       <button class="btn btn-red" id="btnResume">Продолжить</button>
-      <button class="btn btn-note" id="btnToMenu">В меню</button>
+      <button class="btn btn-note" id="pauseHelp">Как играть</button><button class="btn btn-note" id="pauseMap">Карта мира</button><button class="btn btn-note" id="btnToMenu">В меню</button>
     </div>
   </div>
 </section>
 
 <!-- Карта и движок. При изменении файла увеличивайте номер ?v= -->
 <script src="world.js?v=3"></script>
-<script src="game.js?v=7"></script>
+<script src="game.js?v=8"></script>
 
 <script>
 'use strict';
-const BUILD = '8 · 0.3 · 07.12.2026';
+const BUILD = '9 · 0.4 · 07.12.2026';
 
 // ===================== Telegram =====================
 const tg = window.Telegram && window.Telegram.WebApp;
@@ -374,6 +374,6 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
 <script src="src/zones-motion.js?v=2"></script>
 <script src="src/zones-proun.js?v=1"></script>
 <script src="src/zones-finale.js?v=2"></script>
-<script src="src/mvp.js?v=8"></script>
+<script src="src/mvp.js?v=9"></script>
 </body>
 </html>
