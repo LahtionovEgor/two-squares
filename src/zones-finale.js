@@ -4,13 +4,19 @@
   const beatSeconds = 0.94;
   const hitWindow = 0.19;
   const firstBeat = beatSeconds * 2;
+  const notes = [
+    {type:'triangle',color:COLORS.violet},
+    {type:'diamond',color:COLORS.orange},
+    {type:'circle',color:COLORS.wine},
+    {type:'arch',color:COLORS.violet},
+  ];
   const phaseOf = (time, beat) => time - (firstBeat + beat * beatSeconds);
   const number = (value, least, most, fallback = least) =>
     Number.isFinite(value) ? Rules.clamp(value, least, most) : fallback;
 
   CampaignModes[6] = {
     goal: 12,
-    hint: 'касание / пробел · прыгай, когда блок на черте',
+    hint: 'касание / пробел · прыгай, когда фигура на черте',
     create(saved) {
       // Reload returns to the count-in and preserves the successful jumps.
       return {
@@ -56,18 +62,27 @@
       const travel = Math.max(90, view.w * 0.49);
       const size = 28 * scale;
       const jump = Math.sin(Math.PI * state.jump / 0.66) * 55 * scale;
+      const conductor=state.time / beatSeconds;
 
       ctx.fillStyle = COLORS.ink;
       ctx.fillRect(0, ground, view.w, 3);
       ctx.fillStyle = state.missed > 0 ? COLORS.red : COLORS.blue;
       ctx.fillRect(marker - hitWindow * travel, ground + 4, 2 * hitWindow * travel, 4);
       ctx.fillRect(marker - 1, ground - 54 * scale, 2, 54 * scale);
+      for(let i=0;i<3;i++){
+        const note=notes[(i+1)%notes.length];
+        const lift=(1+Math.cos((conductor-i*.2)*Math.PI*2))*6*scale;
+        drawFigure(ctx,{x:view.w*(.57+i*.13),y:ground+32*scale-lift,size:19*scale,
+          type:note.type,color:note.color,angle:Math.sin(conductor*Math.PI+i)*.3,eyes:true});
+      }
       if (state.started) {
         for (let beat = state.beat; beat <= state.beat + 4; beat++) {
           const x = marker - phaseOf(state.time, beat) * travel;
           if (x + size < 0 || x - size > view.w) continue;
-          ctx.fillStyle = Math.abs(x - marker) <= hitWindow * travel ? COLORS.blue : COLORS.wine;
-          ctx.fillRect(x - size / 2, ground - size * 0.6, size, size * 0.6);
+          const note=notes[beat%notes.length];
+          const onBeat=Math.abs(x-marker)<=hitWindow*travel;
+          drawFigure(ctx,{x,y:ground-size*.4,size:size*.8,type:note.type,
+            color:onBeat?COLORS.blue:note.color,eyes:true});
         }
       } else {
         ctx.fillStyle = COLORS.ink;
@@ -157,6 +172,11 @@
       const box = panelLayout(view);
       const sun = Math.min(box.size * 0.54, (box.y - view.top) * 0.8);
       drawSquare(ctx, view.w / 2, (view.top + box.y) / 2, sun, COLORS.yellow, Math.PI / 4);
+      const spectatorsY=box.y+box.size*2+box.gap+Math.min(16,box.size*.22);
+      ['triangle','circle','diamond'].forEach((type,index)=>{
+        drawFigure(ctx,{x:view.w/2+(index-1)*box.size*.65,y:spectatorsY,
+          size:box.size*.20,type,color:colors[index+1],eyes:true});
+      });
 
       for (let i = 0; i < targets.length; i++) {
         const x = box.x + (box.size + box.gap) * (i % 3);

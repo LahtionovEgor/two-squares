@@ -3,7 +3,7 @@
 (() => {
   const $ = id => document.getElementById(id);
   const c = World.CELL, key = 'two-squares-mvp-v1';
-  const progress = {kind:'red',zones:{},buildings:[],sound:true,finale:false};
+  const progress = {kind:'red',zones:{},buildings:[],sound:true,prologue:false,finale:false};
   try {
     const saved=JSON.parse(localGet(key)||'null');
     if(saved && typeof saved==='object'){
@@ -11,11 +11,12 @@
       progress.zones=saved.zones && typeof saved.zones==='object'?saved.zones:{};
       progress.buildings=Rules.readBuildings(saved.buildings);
       progress.sound=saved.sound!==false;
-      progress.finale=saved.finale===true&&progress.buildings.length===Rules.buildingCount;
+      progress.prologue=saved.prologue===true||progress.zones[0]?.done===true;
+      progress.finale=saved.finale===true;
     }
   } catch(e){}
   let zone=0, loading=false, active=false, letters=[], enemies=[], paintItems=[], paintUntil=0, invulnerable=0, elapsed=0, done=false;
-  let campaign=null, savedAt=0;
+  let campaign=null, savedAt=0, selectedZone=0;
   const keys=new Set();
   const keyActions = {
     ArrowLeft:'left', KeyA:'left', ArrowRight:'right', KeyD:'right',
@@ -27,28 +28,56 @@
   const decor=World.DECOR;
   const point=(x,y)=>({x:x*c,y:y*c});
   const center=point(80.5,80.5);
+  const guides = [
+    [
+      [78.2,82.5,'triangle','blue','Синие точки дают энергию.'],
+      [83,78.5,'diamond','orange','Резко веди пальцем для рывка.'],
+      [72.7,76.4,'circle','violet','За плитами тоже есть буквы.'],
+      [88,69.5,'arch','yellow','Ищи оставшиеся буквы по стрелке.'],
+      [93.5,83.8,'square','blue','Можно собрать и больше ста точек.'],
+    ],[
+      [78,82.3,'arch','orange','Краска на время защищает от клякс.'],
+      [82.5,77.5,'triangle','yellow','Обходи движущиеся фигуры.'],
+      [88,82.5,'diamond','blue','Проверь, остались ли буквы у стен.'],
+      [75.5,87,'circle','violet','Собранное останется после удара.'],
+    ],
+  ];
+  const scenery = [
+    [
+      [77.1,79.7,'diamond','yellow',55],[85.8,84.6,'arch','blue',68],
+      [75,83.7,'triangle','orange',60],[90.5,70.5,'circle','violet',44],
+      [65.5,72,'square','yellow',46],[94,93,'diamond','blue',82],
+      [78,88.4,'triangle','violet',38],[80.7,84,'circle','orange',38],
+    ],[
+      [81.5,79.4,'diamond','violet',44],[77,78.4,'arch','wine',50],
+      [87.5,86,'triangle','orange',60],[73,84.2,'circle','blue',42],
+      [90.2,73.6,'arch','violet',62],[78.5,89,'square','yellow',52],
+      [74,72.3,'triangle','violet',45],[83.5,82.6,'diamond','orange',32],
+    ],
+  ];
   const persist=()=>localSet(key,JSON.stringify(progress));
+  const completed=id=>id===0?progress.prologue:id===7?progress.finale:progress.buildings.includes(id);
+  const canEnter=id=>Rules.available(id,progress.buildings.length,!!progress.zones[id]||completed(id));
   function snapshot(){
     if(!active||loading)return;
     if(campaign){
       progress.zones[zone]={campaign,elapsed,done};
-      savedAt=elapsed;
     }else if(Game.hero){
       const h=Game.hero;
       progress.zones[zone]={x:h.x,y:h.y,taken:World.dots.map(d=>!!d.taken),letters:letters.map(l=>!!l.taken),
         lives:Game.stats.lives,elapsed,done};
     }
+    savedAt=elapsed;
     persist();
   }
   function feel(kind){try{Game.feel(kind);}catch(e){}}
   function sound(){if(progress.sound){try{blip();}catch(e){}}}
   const panel=(id,body)=>{const s=document.createElement('section');s.id=id;s.className='screen mvp-panel';s.innerHTML=body;document.body.append(s);};
   panel('choose','<h2 class="cap-title">КЕМ <em>ИГРАЕШЬ?</em></h2><p class="cap-sub">квадраты разные — выбери своего</p><div class="mvp-choices"><button class="mvp-choice" id="pickBlack"><i style="background:var(--ink)"></i><b>ЧЁРНЫЙ</b><span>тяжёлый · 4 клетки/с</span></button><button class="mvp-choice" id="pickRed"><i style="background:var(--red)"></i><b>КРАСНЫЙ</b><span>лёгкий · 5 клеток/с</span></button></div><div class="stage"></div><button class="btn btn-red" id="chooseGo">ПОЛЕТЕЛИ!</button><button class="btn btn-note" id="chooseBack">МЕНЮ</button>');
-  panel('map','<h2 class="cap-title">КАРТА <em>МИРА</em></h2><p class="cap-sub" id="mapCount"></p><div id="mapGrid"></div><div class="stage"></div><button class="btn btn-note" id="mapBack">МЕНЮ</button>');
-  panel('result','<h2 class="cap-title"><span id="resultHeading"></span> <em id="resultAccent"></em></h2><p class="cap-sub" id="resultZone"></p><div class="mvp-art" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h3 class="cap-title" id="resultTitle"></h3><p class="small" id="resultStats"></p><div class="stage"></div><button class="btn btn-red" id="resultNext">К КАРТЕ →</button><button class="btn btn-note" id="resultReplay">ПРОЙТИ ЕЩЁ РАЗ</button>');
-  $('btnCheck').insertAdjacentHTML('beforebegin','<button class="btn btn-note" id="btnMap">КАРТА МИРА</button><button class="btn btn-note" id="btnSoundToggle">ЗВУК: ВКЛ</button>');
+  panel('map','<h2 class="cap-title">КАРТА <em>МИРА</em></h2><p class="cap-sub" id="mapCount"></p><div id="mapGrid"></div><div id="mapActions" role="group"><button class="btn btn-red" id="mapContinue">ИГРАТЬ</button><button class="btn btn-note" id="mapReplay" hidden>ЗАНОВО</button></div><div class="stage"></div><button class="btn btn-note" id="mapBack">МЕНЮ</button>');
+  panel('result','<h2 class="cap-title"><span id="resultHeading"></span> <em id="resultAccent"></em></h2><p class="cap-sub" id="resultZone"></p><div class="mvp-art" aria-hidden="true"><i></i><i></i><i></i><i></i></div><h3 class="cap-title" id="resultTitle"></h3><p class="small" id="resultStats"></p><div class="stage"></div><button class="btn btn-red" id="resultNext">К КАРТЕ →</button><button class="btn btn-note" id="resultContinue">ВЕРНУТЬСЯ В ЗОНУ</button><button class="btn btn-note" id="resultReplay">ПРОЙТИ ЕЩЁ РАЗ</button>');
   $('worldHud').insertAdjacentHTML('afterend','<div id="mvpTools"><button class="btn btn-note" id="worldMap">КАРТА</button><button class="btn btn-red" id="worldNext" hidden>ДАЛЬШЕ →</button></div>');
-  const css=document.createElement('link');css.rel='stylesheet';css.href='src/mvp.css?v=6';document.head.append(css);
+  const css=document.createElement('link');css.rel='stylesheet';css.href='src/mvp.css?v=7';document.head.append(css);
   function refreshChoice(){
     $('pickRed').setAttribute('aria-pressed',String(progress.kind==='red'));
     $('pickBlack').setAttribute('aria-pressed',String(progress.kind==='black'));
@@ -60,21 +89,36 @@
     $('mapCount').textContent='Построек '+count+' из '+Rules.buildingCount+
       (progress.finale?' · история завершена':'');
     $('mapGrid').textContent='';
-    CampaignZones.forEach(({title},id)=>{
+    for(const id of Rules.zoneIds){
+      const {title}=CampaignZones[id];
       const b=document.createElement('button');
       b.className='map-tile';
       b.dataset.zone=id;
-      b.disabled=!Rules.available(id,count);
+      b.disabled=!canEnter(id);
       b.innerHTML='<i class="map-shape shape-'+id+'" aria-hidden="true"></i><span></span><small></small>';
-      b.querySelector('span').textContent=id+' · '+title.toUpperCase();
-      const complete=id===0?progress.zones[0]?.done===true:id===7?progress.finale:progress.buildings.includes(id);
+      b.querySelector('span').textContent=title.toUpperCase();
+      const complete=completed(id);
       if(complete)b.classList.add('completed');
       b.querySelector('small').textContent=complete?'Пройдено':b.disabled
         ?'Нужно построек: '+Rules.requiredBuildings(id)
-        :progress.zones[id]?'Продолжить':'Войти';
-      b.onclick=()=>loadZone(id);
+        :progress.zones[id]?'В процессе':'Доступно';
+      b.onclick=()=>selectMapZone(id);
       $('mapGrid').append(b);
-    });
+    }
+    selectMapZone(selectedZone);
+  }
+  function selectMapZone(id){
+    if(!canEnter(id))id=0;
+    selectedZone=id;
+    for(const card of $('mapGrid').children){
+      const selected=Number(card.dataset.zone)===id;
+      card.classList.toggle('selected',selected);
+      card.setAttribute('aria-pressed',String(selected));
+    }
+    const saved=progress.zones[id];
+    $('mapActions').setAttribute('aria-label',CampaignZones[id].title);
+    $('mapContinue').textContent=saved?(saved.done&&id>=2?'ОТКРЫТЬ':'ПРОДОЛЖИТЬ'):'ИГРАТЬ';
+    $('mapReplay').hidden=!saved;
   }
   // Existing showScreen is shared by the Telegram back button, pause and menu.
   showScreen=function(name){
@@ -84,15 +128,18 @@
     if(name==='map')refreshMap();
     if(name==='choose'||name==='menu')refreshChoice();
   };
-  $('btnPlay').addEventListener('click',e=>{e.stopImmediatePropagation();showScreen('choose');},true);
+  $('btnPlay').onclick=()=>{feel('medium');showScreen('choose');};
   $('btnMap').onclick=()=>showScreen('map');
   $('worldMap').onclick=()=>showScreen('map');
   $('mapBack').onclick=$('chooseBack').onclick=()=>showScreen('menu');
+  $('mapContinue').onclick=()=>loadZone(selectedZone);
+  $('mapReplay').onclick=()=>loadZone(selectedZone,true);
   $('pickRed').onclick=()=>{progress.kind='red';persist();refreshChoice();};
   $('pickBlack').onclick=()=>{progress.kind='black';persist();refreshChoice();};
   $('chooseGo').onclick=()=>loadZone(0);
   $('btnSoundToggle').onclick=()=>{progress.sound=!progress.sound;persist();refreshChoice();if(progress.sound)sound();};
   $('resultNext').onclick=()=>showScreen('map');
+  $('resultContinue').onclick=()=>loadZone(zone);
   $('resultReplay').onclick=()=>loadZone(zone,true);
   $('worldNext').onclick=finish;
   function validPoint(p,half){return Number.isFinite(p.x)&&Number.isFinite(p.y)&&!World.inWall(p.x,p.y,half);}
@@ -116,11 +163,12 @@
     World.dots=selected.map(p=>({...p,taken:false,takenAt:0}));
   };
   function loadZone(id,replay=false){
-    if(!Rules.available(id,progress.buildings.length))return;
-    snapshot();loading=true;zone=id;active=true;done=false;elapsed=0;paintUntil=0;invulnerable=0;
+    if(!canEnter(id))return;
+    snapshot();loading=true;zone=id;selectedZone=id;active=true;done=false;elapsed=0;paintUntil=0;invulnerable=0;
     const saved=!replay&&progress.zones[id];
     campaign=id>=2?CampaignModes[id].create(saved?.campaign,progress.kind):null;
     Game.onGesture=campaign?campaignInput:null;
+    Game.onFlick=id===2?point=>campaignInput('flick',point):null;
     if(campaign){
       Game.hero=null;
       Game.stick.active=false;
@@ -134,7 +182,10 @@
     const positions=id===0?[[80.5,77.5],[77.5,80.5],[83.5,83.5],[75.5,86.5],[87.5,72.5]]:
       [[70.5,70.5],[90.5,70.5],[70.5,80.5],[90.5,80.5],[70.5,91.5],[90.5,91.5]];
     letters=positions.map(([x,y],i)=>({...point(x,y),char:Rules.zones[id].letters[i],taken:false}));
-    enemies=id===1?[[75,71],[89,76],[75,90],[89,90]].map(([x,y],i)=>({...point(x,y),ox:x*c,oy:y*c,phase:i*1.7})): [];
+    enemies=id===1?[
+      [75,71,'blot'],[89,76,'blot'],[75,90,'blot'],[89,90,'blot'],
+      [72,76.5,'triangle'],[90.5,83,'diamond'],[83.5,89,'arch'],
+    ].map(([x,y,type],i)=>({...point(x,y),ox:x*c,oy:y*c,phase:i*1.7,type})): [];
     paintItems=id===1?[[78.5,71.5],[90.5,85.5],[77.5,90.5]].map(([x,y])=>({...point(x,y),cool:0})):[];
     if(saved&&typeof saved==='object'){
       if(Array.isArray(saved.taken))World.dots.forEach((d,i)=>{d.taken=saved.taken[i]===true;d.takenAt=-1000;});
@@ -160,12 +211,12 @@
   function refresh(){
     if(loading||!active)return;
     const mode=CampaignModes[zone], goal=mode||Rules.zones[zone];
-    document.querySelector('.hud-num').textContent=zone===0?'ЦЕНТР':String(zone);
+    document.querySelector('.hud-num').textContent=zone===0?'ЦЕНТР':String(Rules.zoneIds.indexOf(zone));
     document.querySelector('.hud-name').textContent=CampaignZones[zone].title.toUpperCase();
     $('worldHud').classList.toggle('campaign-hud',!!campaign);
     $('hudEnergy').textContent=(campaign?campaign.score:Game.stats.taken)+' / '+goal.goal;
     const lives=$('hudLives'), n=Math.min(9,campaign?(campaign.lives||0):Game.stats.lives);
-    lives.hidden=n===0;
+    lives.hidden=zone===0||n===0;
     if(lives.children.length!==n){lives.textContent='';for(let i=0;i<n;i++)lives.append(document.createElement('i'));lives.setAttribute('aria-label',n+' жизни');}
     const slots=$('hudLetters');
     slots.hidden=!!campaign;
@@ -183,7 +234,7 @@
     }
     const ready=zoneReady();
     $('hudHint').textContent=mode?(ready?'цель выполнена':mode.hint)
-      :zone===0?'собери энергию и найди 5 букв':'обходи кляксы · найди 4 буквы · краска 6 с';
+      :zone===0?'собери энергию и 5 букв':'обходи кляксы · 4 буквы · краска 6 с';
     syncHudBounds();
     $('worldNext').hidden=!ready;
     $('worldNext').textContent=zone===0?'В ЧЁРНОЕ →':zone===7?'ФИНАЛ →':'ПОСТРОИТЬ →';
@@ -193,6 +244,7 @@
     if(!zoneReady())return;
     done=true;
     if(zone===0){
+      progress.prologue=true;
       loadZone(1);
       return;
     }
@@ -205,9 +257,9 @@
     result.dataset.zone=zone;
     $('resultHeading').textContent=zone===7?'ПОБЕДА НАД':'ВОТ ЧТО';
     $('resultAccent').textContent=zone===7?'СОЛНЦЕМ':'ПОСТРОИЛОСЬ!';
-    $('resultZone').textContent=zone===7?'Все шесть построек собраны':'Зона «'+title+'»';
+    $('resultZone').textContent=zone===7?'Все пять построек собраны':'Зона «'+title+'»';
     $('resultTitle').hidden=zone===7;
-    $('resultTitle').textContent=reward?'ПОСТРОЙКА '+zone+' — '+reward.toUpperCase():'';
+    $('resultTitle').textContent=reward?'ПОСТРОЙКА '+(Rules.rewardIds.indexOf(zone)+1)+' — '+reward.toUpperCase():'';
     const time=Math.floor(elapsed/60)+':'+String(Math.floor(elapsed%60)).padStart(2,'0');
     $('resultStats').textContent=campaign?('Счёт '+campaign.score+'/'+CampaignModes[zone].goal+' · время '+time)
       :('Энергия '+Game.stats.taken+'/150 · буквы '+letters.filter(l=>l.taken).length+'/6 · время '+time);
@@ -279,7 +331,10 @@
   Game.update=function(dt){
     if(!active||loading)return;
     if(campaign){
-      if(zoneReady())return;
+      if(zoneReady()){
+        if(zone===6&&campaign.jump>0)CampaignModes[zone].update(campaign,dt,campaignDirection());
+        return;
+      }
       elapsed+=dt;
       const {score,lives,pulse}=campaign;
       CampaignModes[zone].update(campaign,dt,campaignDirection());
@@ -294,11 +349,13 @@
     original.update(dt);
     if(keyboard)s.active=false;
     for(const l of letters)if(!l.taken&&Rules.hit(h,l,c*.62)){l.taken=true;sound();feel('light');Game.changed();}
+    if(elapsed-savedAt>=1)snapshot();
     if(zone!==1)return;
     for(const p of paintItems)if(elapsed>=p.cool&&Rules.hit(h,p,c*.72)){paintUntil=elapsed+6;p.cool=elapsed+18;feel('success');}
     for(const e of enemies){
       // Patrol paths bounded; collision response follows original nine-piece motif.
-      e.x=e.ox+Math.cos(elapsed*.95+e.phase)*c*1.5;e.y=e.oy+Math.sin(elapsed*.85+e.phase)*c*1.5;
+      const span=e.type==='blot'?1.5:.85;
+      e.x=e.ox+Math.cos(elapsed*.95+e.phase)*c*span;e.y=e.oy+Math.sin(elapsed*.85+e.phase)*c*span;
       if(elapsed>=invulnerable&&elapsed>=paintUntil&&Rules.hit(h,e,c*.78)){
         Game.stats.lives--;invulnerable=elapsed+2;h.dash=0;h.vx=h.vy=0;
         h.x=center.x;h.y=center.y;Game.cam.x=h.x;Game.cam.y=h.y;
@@ -314,7 +371,7 @@
     }
     const view=campaignView();
     ctx.save();
-    drawCampaignGrid(ctx,view,elapsed,zone===4);
+    if(zone!==2)drawCampaignGrid(ctx,view,elapsed,zone===4);
     CampaignModes[zone].draw(campaign,ctx,view);
     ctx.restore();
   };
@@ -322,13 +379,48 @@
     original.draw(ctx,cam,w,h,time);
     if(!active)return;
     const x=p=>p.x-cam.x+w/2,y=p=>p.y-cam.y+h/2;
+    const visible=(sx,sy,margin)=>sx>=-margin&&sx<=w+margin&&sy>=-margin&&sy<=h+margin;
+    for(const [gx,gy,type,color,size] of scenery[zone]){
+      const sx=x({x:gx*c}),sy=y({y:gy*c});
+      if(visible(sx,sy,size)){
+        ctx.save();
+        ctx.globalAlpha=.48;
+        drawFigure(ctx,{x:sx,y:sy,type,size,color:COLORS[color],angle:(gx%2-.9)*.35});
+        ctx.restore();
+      }
+    }
+    let speech=null;
+    guides[zone].forEach(([gx,gy,type,color,text],index)=>{
+      const p=point(gx+Math.cos(elapsed*1.2+index)*.32,gy+Math.sin(elapsed*1.8+index)*.28);
+      const sx=x(p),sy=y(p);
+      if(!visible(sx,sy,32))return;
+      const near=Rules.hit(Game.hero,p,c*1.65);
+      drawFigure(ctx,{x:sx,y:sy,type,size:near?30:26,color:COLORS[color],angle:Math.sin(elapsed*2+index)*.17,eyes:true});
+      if(near&&sy>Game.hudBottom+35&&!speech)speech={x:sx,y:sy-24,text};
+    });
     for(const l of letters)if(!l.taken){
       ctx.fillStyle=COLORS.ink;ctx.fillRect(x(l)-14,y(l)-14,28,28);ctx.fillStyle=COLORS.light;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='700 18px Titul, sans-serif';ctx.fillText(l.char,x(l),y(l)+1);
     }
     for(const p of paintItems)if(elapsed>=p.cool){ctx.fillStyle=COLORS.red;ctx.fillRect(x(p)-10,y(p)-10,20,20);ctx.strokeStyle=COLORS.ink;ctx.strokeRect(x(p)-12,y(p)-12,24,24);}
     for(const e of enemies){
+      if(e.type!=='blot'){
+        drawFigure(ctx,{x:x(e),y:y(e),type:e.type,size:34,color:elapsed<paintUntil?COLORS.violet:COLORS.wine,
+          angle:Math.sin(elapsed*2+e.phase)*.42,eyes:true});
+        continue;
+      }
       ctx.save();ctx.translate(x(e),y(e));ctx.rotate(elapsed*.35+e.phase);ctx.strokeStyle=elapsed<paintUntil?COLORS.wine:COLORS.ink;ctx.lineWidth=5;
       for(let i=0;i<7;i++){ctx.rotate(Math.PI/7);ctx.beginPath();ctx.moveTo(-17,0);ctx.lineTo(17,0);ctx.stroke();}
+      ctx.restore();
+    }
+    if(speech){
+      ctx.save();
+      ctx.font='700 12px Manrope, sans-serif';
+      const width=Math.min(w-24,ctx.measureText(speech.text).width+18);
+      const left=Rules.clamp(speech.x-width/2,12,w-width-12);
+      ctx.fillStyle=COLORS.light;ctx.fillRect(left,speech.y-22,width,20);
+      ctx.strokeStyle=COLORS.ink;ctx.lineWidth=1;ctx.strokeRect(left,speech.y-22,width,20);
+      ctx.fillStyle=COLORS.ink;ctx.textBaseline='middle';ctx.textAlign='center';
+      ctx.fillText(speech.text,left+width/2,speech.y-12,width-10);
       ctx.restore();
     }
     if(zone===1&&elapsed<paintUntil){ctx.fillStyle=COLORS.red;ctx.font='700 14px Titul, sans-serif';ctx.textAlign='center';ctx.fillText('КРАСКА '+Math.ceil(paintUntil-elapsed)+' с',w/2,h-95);}

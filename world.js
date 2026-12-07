@@ -13,18 +13,6 @@ const World = {
   SIZE: 160, // мир 160 × 160 клеток (spec.md, раздел 4)
   CELL: 40,  // одна клетка на экране телефона — 40 точек
 
-  // Зоны из spec.md (раздел 4). open: true — открыта сразу.
-  zones: [
-    { id: 0, name: 'Белое',              mechanic: 'сбор точек',     open: true },
-    { id: 1, name: 'Чёрное тревожное',   mechanic: 'Pac-Man',        open: true },
-    { id: 2, name: 'Круги',              mechanic: 'agar.io',        open: true },
-    { id: 3, name: 'Стройка',            mechanic: 'Block Blast',    open: true },
-    { id: 4, name: 'Скорость',           mechanic: 'Subway Surfers', open: false }, // после 2 построек
-    { id: 5, name: 'Проун',              mechanic: 'Angry Birds',    open: false }, // после 2 построек
-    { id: 6, name: 'Ритм',               mechanic: 'Geometry Dash',  open: false }, // после 2 построек
-    { id: 7, name: 'Победа над Солнцем', mechanic: 'финал',          open: false }, // после 6 построек
-  ],
-
   // Где герой появляется (в клетках): середина мира
   START: { x: 80.5, y: 80.5 },
 

@@ -160,14 +160,6 @@ body {
 .pause-box { width: 100%; max-width: 360px; box-sizing: border-box; padding: 22px 20px 20px; background: var(--light); border: 2px solid var(--ink); }
 .pause-box .cap-title { margin-bottom: 18px; }
 
-/* ===== Экран «Проверка» ===== */
-.checks { list-style: none; margin: 20px 0 0; padding: 0; font-size: 15px; }
-.checks li { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 2px solid #D6CDBC; }
-.checks .mark { flex: none; width: 11px; height: 11px; background: var(--ink); }
-.checks .mark.no { background: var(--red); }
-.checks b { flex: none; font-weight: 700; }
-.checks span.val { margin-left: auto; text-align: right; font-weight: 600; color: var(--gray); }
-.build { margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--gray); }
 </style>
 </head>
 <body>
@@ -183,7 +175,8 @@ body {
   <div class="stage" id="menuStage"></div> <!-- низ этого места = линия земли -->
   <div class="buttons">
     <button class="btn btn-red" id="btnPlay">Играть</button>
-    <button class="btn btn-note" id="btnCheck">Проверка Telegram</button>
+    <button class="btn btn-note" id="btnMap">Карта мира</button>
+    <button class="btn btn-note" id="btnSoundToggle">Звук: вкл</button>
     <p class="small" id="browserNote" hidden>Открыто в браузере. Играть в Telegram: <a href="https://t.me/two_squares_bot">@two_squares_bot</a></p>
   </div>
 </section>
@@ -210,45 +203,24 @@ body {
   </div>
 </section>
 
-<!-- ===== Проверка: что работает в Telegram на этом телефоне ===== -->
-<section id="check" class="screen">
-  <h2 class="cap-title">ПРОВЕРКА <em>TELEGRAM</em></h2>
-  <p class="cap-sub">что работает на этом телефоне</p>
-  <ul class="checks" id="checkList"></ul>
-  <p class="build" id="build"></p>
-  <div class="stage"></div>
-  <div class="buttons">
-    <div class="row">
-      <button class="btn btn-note" id="btnVibro">Вибрация</button>
-      <button class="btn btn-note" id="btnSound">Звук</button>
-    </div>
-    <p class="small">Нет звука — проверь, не включён ли беззвучный режим.</p>
-    <button class="btn btn-note back" hidden>← Меню</button>
-  </div>
-</section>
-
 <!-- Карта и движок. При изменении файла увеличивайте номер ?v= -->
-<script src="world.js?v=2"></script>
-<script src="game.js?v=6"></script>
+<script src="world.js?v=3"></script>
+<script src="game.js?v=7"></script>
 
 <script>
 'use strict';
-// Сборка: увеличиваем при каждой выкладке — видно на экране «Проверка»,
-// так легко понять, что Telegram уже показывает новую версию.
-const BUILD = '7 · 0.2 · 07.12.2026';
+const BUILD = '8 · 0.3 · 07.12.2026';
 
 // ===================== Telegram =====================
 const tg = window.Telegram && window.Telegram.WebApp;
 // Внутри Telegram есть данные запуска; в обычном браузере их нет
 const inTelegram = !!(tg && tg.initData);
 const tgAtLeast = (v) => inTelegram && tg.isVersionAtLeast(v);
-let fullscreenError = '';
 let telegramActive = true;
 
 function setupTelegram() {
   if (!inTelegram) {
     document.getElementById('browserNote').hidden = false;
-    document.querySelectorAll('.back').forEach((b) => (b.hidden = false));
     return;
   }
   tg.ready();  // Telegram убирает заставку загрузки
@@ -261,7 +233,6 @@ function setupTelegram() {
   // Полный экран и запрет поворота — только на телефонах и планшетах
   const mobile = ['ios', 'android', 'android_x'].includes(tg.platform);
   if (mobile && tgAtLeast('8.0')) {
-    tg.onEvent('fullscreenFailed', (e) => { fullscreenError = (e && e.error) || 'ошибка'; });
     tg.requestFullscreen();
     tg.lockOrientation();
   }
@@ -318,23 +289,6 @@ function haptic(kind) {
 }
 
 // ===================== Сохранение =====================
-// Главное хранилище — облако Telegram (CloudStorage), запасное — память браузера.
-const Store = {
-  cloud: tgAtLeast('6.9'),
-  get(key) {
-    return new Promise((resolve) => {
-      if (!this.cloud) return resolve(localGet(key));
-      tg.CloudStorage.getItem(key, (err, value) => resolve(err ? localGet(key) : value));
-    });
-  },
-  set(key, value) {
-    localSet(key, value); // копия в памяти телефона — на всякий случай
-    return new Promise((resolve) => {
-      if (!this.cloud) return resolve(false);
-      tg.CloudStorage.setItem(key, value, (err, ok) => resolve(!err && ok));
-    });
-  },
-};
 function localGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
 function localSet(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
 
@@ -373,14 +327,8 @@ function showScreen(name) {
   Game.setScene(name);
   layout(); // пересчитать землю, если вернулись в меню
   if (inTelegram) name === 'menu' ? tg.BackButton.hide() : tg.BackButton.show();
-  if (name === 'check') runChecks();
 }
 
-document.getElementById('btnPlay').addEventListener('click', () => {
-  haptic('medium');
-  Game.startRun('red'); // новый заход; выбор квадрата — на этапе 6
-  showScreen('world');
-});
 document.getElementById('btnPause').addEventListener('click', () => { haptic('light'); pauseGame(); });
 document.getElementById('btnResume').addEventListener('click', () => {
   haptic('light');
@@ -388,13 +336,6 @@ document.getElementById('btnResume').addEventListener('click', () => {
   Game.setPaused(false);
 });
 document.getElementById('btnToMenu').addEventListener('click', () => { haptic('light'); showScreen('menu'); });
-document.getElementById('btnCheck').addEventListener('click', () => { haptic('light'); showScreen('check'); });
-document.querySelectorAll('.back').forEach((b) => b.addEventListener('click', () => showScreen('menu')));
-document.getElementById('btnVibro').addEventListener('click', () => {
-  haptic('heavy');
-  setTimeout(() => haptic('success'), 250);
-});
-document.getElementById('btnSound').addEventListener('click', () => { haptic('light'); blip(); });
 // Чтобы на iPhone кнопки темнели при нажатии
 document.addEventListener('touchstart', () => {}, { passive: true });
 
@@ -406,77 +347,7 @@ function pauseGame() {
   document.getElementById('pause').hidden = false;
 }
 
-// Обновить титры. Game вызывает это, только когда что-то поменялось.
-Game.onChange = (st) => {
-  document.getElementById('hudEnergy').textContent = st.energy + ' / 100';
-  const lives = document.getElementById('hudLives');
-  const n = Math.min(st.lives, 9); // больше 9 квадратиков не влезет
-  if (lives.children.length !== n) {
-    lives.textContent = '';
-    for (let i = 0; i < n; i++) lives.append(document.createElement('i'));
-    lives.setAttribute('aria-label', st.lives + ' жизни');
-  }
-  const all = World.dots.length;
-  document.getElementById('hudHint').textContent = st.taken < all
-    ? 'палец — руль · быстрый смах — рывок · собрано ' + st.taken + ' из ' + all
-    : 'вся энергия собрана!';
-};
 Game.onFeel = (kind) => haptic(kind);
-
-// ===================== Проверка =====================
-async function runChecks() {
-  const rows = [];
-  const yes = (ok, text) => ({ ok, text });
-  rows.push(['Telegram', inTelegram
-    ? yes(true, tg.platform + ', API ' + tg.version)
-    : yes(false, 'нет, обычный браузер')]);
-  rows.push(['Полный экран', inTelegram && tg.isFullscreen
-    ? yes(true, 'да')
-    : yes(false, fullscreenError ? 'нет: ' + fullscreenError : 'нет')]);
-  rows.push(['Поворот', inTelegram && tg.isOrientationLocked ? yes(true, 'заблокирован') : yes(false, 'не заблокирован')]);
-  rows.push(['Свайп вниз', inTelegram && tg.isVerticalSwipesEnabled === false ? yes(true, 'отключён') : yes(false, 'включён')]);
-  rows.push(['Облако', yes(false, 'проверяю…')]);
-  rows.push(['Кадров/с', yes(true, '…')]);
-  rows.push(['Экран', yes(true, Game.w + '×' + Game.h + ', плотность ' + (window.devicePixelRatio || 1) + ' → ' + Game.dpr)]);
-  drawChecks(rows);
-
-  // Облако: записываем метку времени и читаем обратно
-  const stamp = String(Date.now());
-  const saved = await Store.set('check', stamp);
-  const read = await Store.get('check');
-  rows[4][1] = saved && read === stamp
-    ? yes(true, 'сохраняет и читает')
-    : yes(false, 'нет — пишем в память телефона');
-  drawChecks(rows);
-}
-
-function drawChecks(rows) {
-  const list = document.getElementById('checkList');
-  list.textContent = '';
-  rows.forEach(([name, r]) => {
-    const li = document.createElement('li');
-    const mark = document.createElement('i');
-    mark.className = 'mark' + (r.ok ? '' : ' no');
-    const b = document.createElement('b');
-    b.textContent = name;
-    const val = document.createElement('span');
-    val.className = 'val';
-    val.textContent = r.text;
-    li.append(mark, b, val);
-    list.append(li);
-  });
-  document.getElementById('build').textContent = 'Сборка ' + BUILD;
-}
-
-// Кадры в секунду на экране «Проверка» обновляются дважды в секунду
-setInterval(() => {
-  if (current !== 'check') return;
-  const row = document.querySelectorAll('#checkList li')[5];
-  if (!row) return;
-  const fps = Math.round(Game.fps);
-  row.querySelector('.val').textContent = fps;
-  row.querySelector('.mark').className = 'mark' + (fps >= 55 ? '' : ' no');
-}, 500);
 
 // ===================== Пауза при сворачивании =====================
 function syncGameActivity() {
@@ -498,11 +369,11 @@ window.addEventListener('resize', layout);
 // Когда шрифты догрузятся, высота титула может чуть измениться — пересчитаем землю
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
 </script>
-<script src="src/rules.js?v=4"></script>
-<script src="src/campaign.js?v=1"></script>
-<script src="src/zones-motion.js?v=1"></script>
-<script src="src/zones-construction.js?v=1"></script>
-<script src="src/zones-finale.js?v=1"></script>
-<script src="src/mvp.js?v=7"></script>
+<script src="src/rules.js?v=5"></script>
+<script src="src/campaign.js?v=2"></script>
+<script src="src/zones-motion.js?v=2"></script>
+<script src="src/zones-proun.js?v=1"></script>
+<script src="src/zones-finale.js?v=2"></script>
+<script src="src/mvp.js?v=8"></script>
 </body>
 </html>

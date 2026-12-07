@@ -6,13 +6,15 @@ const { join } = require('node:path');
 const vm = require('node:vm');
 
 const unlockedZones = count => Array.from({ length: 8 }, (_, id) => id).filter(id => R.available(id, count));
-assert.deepEqual(unlockedZones(0), [0, 1, 2, 3]);
-assert.deepEqual(unlockedZones(1), [0, 1, 2, 3]);
-assert.deepEqual(unlockedZones(2), [0, 1, 2, 3, 4, 5, 6]);
-assert.deepEqual(unlockedZones(5), [0, 1, 2, 3, 4, 5, 6]);
-assert.deepEqual(unlockedZones(6), [0, 1, 2, 3, 4, 5, 6, 7]);
+assert.deepEqual(unlockedZones(0), [0, 1, 2]);
+assert.deepEqual(unlockedZones(1), [0, 1, 2]);
+assert.deepEqual(unlockedZones(2), [0, 1, 2, 4, 5, 6]);
+assert.deepEqual(unlockedZones(4), [0, 1, 2, 4, 5, 6]);
+assert.deepEqual(unlockedZones(5), [0, 1, 2, 4, 5, 6, 7]);
+assert.equal(R.available(3, 6, true), false, 'retired zone stays closed');
+assert.equal(R.available(4, 1, true), true, 'preserve access to previously started zones');
 assert.deepEqual(R.readBuildings([1]), [1], 'keep the MVP reward');
-assert.deepEqual(R.readBuildings([1, 3, 3, 6, 7, Infinity, '2']), [1, 3, 6]);
+assert.deepEqual(R.readBuildings([1, 3, 3, 6, 7, Infinity, '2']), [1, 6]);
 console.log('Campaign unlock and legacy reward assertions passed');
 
 const frames = new Map();
@@ -29,7 +31,7 @@ const context = vm.createContext({
 });
 const source = readFileSync(join(__dirname, '../game.js'), 'utf8');
 const game = vm.runInContext(source + '\nGame;', context);
-game.scene = 'check';
+game.scene = 'map';
 game.ctx = { clearRect() {} };
 
 game.resume();
@@ -46,12 +48,37 @@ game.pause();
 assert.equal(frames.size, 0, 'the successor frame must also be cancellable');
 console.log('Animation loop lifecycle passed');
 
+const pointers = {};
+const dashes = [];
+game.canvas = { addEventListener(type, handler) { pointers[type] = handler; }, setPointerCapture() {} };
+game.scene = 'world';
+game.hero = {};
+game.hudBottom = 80;
+game.dash = (dx, dy) => dashes.push([dx, dy]);
+game.listenTouches();
+const pointer = (type, x, t, y = 130, pointerId = 1) =>
+  pointers[type]({ type, clientX: x, clientY: y, timeStamp: t, pointerId, button: 0 });
+pointer('pointerdown', 80, 0, 60);
+pointer('pointermove', 160, 10, 60);
+assert.equal(game.stick.active, false);
+pointer('pointerdown', 100, 100);
+pointer('pointermove', 180, 110, 130, 2);
+for(let step=1;step<=5;step++)pointer('pointermove',100+step*8,100+step*50);
+assert.equal(game.stick.active, true);
+assert.equal(dashes.length, 0, 'slow motion moves without triggering a dash');
+pointer('pointermove', 206, 365);
+assert.deepEqual(dashes, [[1, 0]], 'a fast move triggers while touching');
+pointer('pointermove', 260, 380);
+pointer('pointerup', 260, 390);
+assert.equal(dashes.length, 1, 'release does not trigger a second dash');
+console.log('Continuous touch dash passed');
+
 context.Rules = R;
 const campaignScripts = [
-  'campaign.js', 'zones-motion.js', 'zones-construction.js', 'zones-finale.js',
+  'campaign.js', 'zones-motion.js', 'zones-proun.js', 'zones-finale.js',
 ].map(file => readFileSync(join(__dirname, '../src', file), 'utf8'));
 const modes = vm.runInContext(campaignScripts.join('\n') + '\nCampaignModes;', context);
-assert.deepEqual(Object.keys(modes), ['2', '3', '4', '5', '6', '7']);
+assert.deepEqual(Object.keys(modes), ['2', '4', '5', '6', '7']);
 
 const rhythm = modes[6];
 const run = rhythm.create();

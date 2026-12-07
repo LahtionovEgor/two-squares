@@ -1,7 +1,7 @@
 // game.js — движок «Двух квадратов»: холст, цикл кадров, рисование сцен.
 //
 // Подключается из index.html как game.js?v=N (при изменении файла N растёт).
-// Этап 4 «Ядро»: герой едет за пальцем (без видимого контроллера), смах — рывок,
+// Герой едет за пальцем (без видимого контроллера), резкое движение — рывок,
 // камера следует за героем, препятствия не пускают, точки собираются.
 
 'use strict';
@@ -34,8 +34,10 @@ const CONTROL = {
   dashCells: 3,      // рывок — на 3 клетки
   dashSpeed: 16,     // скорость рывка, клеток в секунду (3 клетки ≈ 0,19 с)
   dashCooldown: 1.5, // перезарядка рывка, секунды
-  flickTime: 220,    // смах: палец оторван быстрее чем за 0,22 с…
-  flickDist: 28,     // …и прошёл больше 28 точек
+  flickWindow: 100,  // окно измерения резкого движения, мс
+  flickSpeed: 0.65,  // минимальная скорость рывка, точек в мс
+  flickDist: 34,     // минимальный путь рывка, точек
+  swipeDist: 28,     // порог смахов в отдельных зонах
 };
 
 const Game = {
@@ -43,9 +45,8 @@ const Game = {
   ctx: null,
   w: 0, h: 0,       // размер экрана в точках (CSS-пикселях)
   dpr: 1,           // плотность пикселей, не больше 2 (spec.md, раздел 8)
-  scene: 'menu',    // что рисуем: 'menu' | 'world' | 'check'
+  scene: 'menu',    // что рисуем: 'menu' | 'world' | экран интерфейса
   time: 0,          // секунды с начала работы (на паузе не идут)
-  fps: 60,          // сколько кадров в секунду получается на этом телефоне
   hudBottom: 0,      // граница титров для ввода, не для отрисовки
   groundY: 0,       // где в меню проходит линия земли (задаёт index.html)
   running: false,   // крутится ли цикл кадров
@@ -56,11 +57,12 @@ const Game = {
   paused: false,    // пауза: мир стоит, но рисуется
   hero: null,       // герой: где он, скорость, рывок
   cam: { x: 0, y: 0 }, // камера: какая точка мира в центре экрана
-  stick: { active: false, id: 0, ox: 0, oy: 0, x: 0, y: 0, t0: 0 }, // состояние жеста, не рисуется
+  stick: { active: false, id: 0, ox: 0, oy: 0, x: 0, y: 0 }, // состояние жеста, не рисуется
   stats: { energy: 0, lives: 3, taken: 0 }, // энергия до 100, жизни, всего собрано
   onChange: null,   // index.html: обновить титры
   onFeel: null,     // index.html: вибрация ('light', 'success' …)
   onGesture: null,  // дискретные действия отдельных зон
+  onFlick: null,    // рывок особой зоны в процессе касания
 
   // Запуск: находим холст, подгоняем размер, делаем бумагу, крутим кадры
   init(canvas) {
@@ -135,16 +137,12 @@ const Game = {
     const dt = this.lastStamp ? Math.min((stamp - this.lastStamp) / 1000, 0.05) : 1 / 60;
     this.lastStamp = stamp;
     this.time += dt;
-    // Плавный замер кадров в секунду (для экрана «Проверка»)
-    if (dt > 0) this.fps += (1 / dt - this.fps) * 0.05;
-
     if (this.scene === 'world' && !this.paused) this.update(dt);
 
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.w, this.h); // холст прозрачный, под ним бумага
     if (this.scene === 'menu') this.drawMenu(ctx);
     else if (this.scene === 'world') this.drawWorld(ctx); // весь экран, включая область выше титров
-    // на экране «Проверка» холст пустой — только бумага
 
     if (this.running && this.frameRequest === null) {
       this.frameRequest = requestAnimationFrame((t) => this.frame(t));
@@ -217,6 +215,29 @@ const Game = {
     const cv = this.canvas;
     const s = this.stick;
     const playing = () => this.scene === 'world' && !this.paused && (this.hero || this.onGesture);
+    const samples = [];
+    let armed = false;
+
+    const trackFlick = (x, y, t) => {
+      const last = samples[samples.length - 1];
+      const gap = Math.max(1, t - last.t);
+      if (gap > CONTROL.flickWindow) {
+        samples.splice(0, samples.length, {x: last.x, y: last.y, t: t - 60});
+        armed = true;
+      } else if (Math.hypot(x - last.x, y - last.y) / gap < 0.25) {
+        armed = true;
+      }
+      while (samples.length > 1 && t - samples[1].t >= CONTROL.flickWindow) samples.shift();
+      const start = samples[0];
+      const dx = x - start.x, dy = y - start.y;
+      const length = Math.hypot(dx, dy);
+      const duration = Math.max(1, t - start.t);
+      samples.push({x, y, t});
+      if (!armed || length < CONTROL.flickDist || length / duration < CONTROL.flickSpeed) return;
+      armed = false;
+      if (this.onFlick) this.onFlick({x, y, dx: dx / length, dy: dy / length});
+      else this.dash(dx / length, dy / length);
+    };
 
     cv.addEventListener('pointerdown', (e) => {
       if (!playing() || s.active || e.button !== 0 || e.clientY < this.hudBottom) return;
@@ -224,31 +245,27 @@ const Game = {
       s.id = e.pointerId;
       s.ox = s.x = e.clientX;
       s.oy = s.y = e.clientY;
-      s.t0 = performance.now();
+      samples.splice(0, samples.length, {x:s.x, y:s.y, t:e.timeStamp});
+      armed = true;
       try { cv.setPointerCapture(e.pointerId); } catch (err) {}
     });
     cv.addEventListener('pointermove', (e) => {
       if (!s.active || e.pointerId !== s.id) return;
       s.x = e.clientX;
       s.y = e.clientY;
+      if (playing() && (!this.onGesture || this.onFlick)) trackFlick(s.x, s.y, e.timeStamp);
     });
     const up = (e) => {
       if (!s.active || e.pointerId !== s.id) return;
       s.active = false;
-      // Смах: быстро и далеко → рывок в сторону смаха
       const dx = e.clientX - s.ox, dy = e.clientY - s.oy;
       const len = Math.hypot(dx, dy);
-      const quick = performance.now() - s.t0 < CONTROL.flickTime;
-      if (!playing() || e.type !== 'pointerup') return;
-      if (this.onGesture) {
-        const point = { x: e.clientX, y: e.clientY, startX: s.ox, startY: s.oy };
-        if (len <= 12) this.onGesture('tap', point);
-        else if (len >= CONTROL.flickDist) {
-          const direction = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'Right' : 'Left') : (dy > 0 ? 'Down' : 'Up');
-          this.onGesture('swipe' + direction, point);
-        }
-      } else if (quick && len > CONTROL.flickDist) {
-        this.dash(dx / len, dy / len);
+      if (!playing() || e.type !== 'pointerup' || !this.onGesture) return;
+      const point = { x: e.clientX, y: e.clientY, startX: s.ox, startY: s.oy };
+      if (len <= 12) this.onGesture('tap', point);
+      else if (!this.onFlick && len >= CONTROL.swipeDist) {
+        const direction = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'Right' : 'Left') : (dy > 0 ? 'Down' : 'Up');
+        this.onGesture('swipe' + direction, point);
       }
     };
     cv.addEventListener('pointerup', up);
