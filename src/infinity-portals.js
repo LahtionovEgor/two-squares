@@ -1,3 +1,192 @@
+'use strict';
+const InfinityPortals = {};
+const COLORS={paper:'#EAE3D5',ink:'#171513',red:'#D2241B',wine:'#77151D',yellow:'#F3BE0F',blue:'#2354C9',orange:'#ED6E16',violet:'#47255E',light:'#FBFAF3'};
+const Rules={clamp:InfinityRules.clamp};
+const CampaignModes={};
+(()=>{
+const runnerGoal=Number.MAX_SAFE_INTEGER,period=1.75,jumpTime=.56,longJumpTime=.94,pairGap=.46,landingDelay=.48;
+const number=(v,f,min,max)=>Number.isFinite(v)?Rules.clamp(v,min,max):f;
+const int=(...a)=>Math.floor(number(...a));
+const heroColor=kind=>kind==='black'?COLORS.ink:COLORS.red;
+function loseLife(s){s.lives=s.lives>1?s.lives-1:3;s.hits=(s.hits||0)+1;}
+function triangle(ctx,x,y,r,a,color){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(-r*.7,-r*.65);ctx.lineTo(-r*.7,r*.65);ctx.closePath();ctx.fill();ctx.restore();}
+function rowAt(i){if(i<0)return null;const r=InfinityRules.rng(InfinityRules.seed(i,71,4)),wall=Math.floor(r()*3),hurdle=(wall+1+Math.floor(r()*2))%3;return [wall,hurdle,i>5&&r()<Math.min(.6,.15+i*.005),r()<.32?(3-wall-hurdle):undefined];}
+  function runnerState(saved) {
+    const from = saved || {};
+    const jumpLength = from.jumpLength === longJumpTime ? longJumpTime : jumpTime;
+    return {
+      score: int(from.score, 0, 0, runnerGoal),
+      lives: int(from.lives, 3, 1, 3),
+      lane: int(from.lane, 1, 0, 2),
+      distance: number(from.distance, 0, 0, period),
+      approach: number(from.approach, .4, 0, .8),
+      jump: number(from.jump, 0, 0, jumpLength),
+      jumpLength,
+      recovery: number(from.recovery, 0, 0, landingDelay),
+      trail: number(from.trail, 0, 0, .28),
+      boost: int(from.boost, 0, 0, 2),
+      time: number(from.time, 0, 0, Number.MAX_SAFE_INTEGER),
+      pulse: 0,
+    };
+  }
+
+  function jumpHeight(state) {
+    return Math.sin(Math.PI * (state.jump / state.jumpLength));
+  }
+
+  function runnerCollision(state) {
+    loseLife(state);
+    state.distance = 0;
+    state.approach = .55;
+    state.jump = 0;
+    state.recovery = 0;
+    state.trail = 0;
+  }
+
+  function updateRunner(state, dt) {
+    if (state.score >= runnerGoal) return;
+    state.time += dt;
+    state.trail = Math.max(0, state.trail - dt);
+    state.recovery = Math.max(0, state.recovery - dt);
+    const jumping = state.jump > 0;
+    state.jump = Math.max(0, state.jump - dt);
+    if (jumping && state.jump === 0) state.recovery = landingDelay;
+    if (state.approach > 0) {
+      state.approach = Math.max(0, state.approach - dt);
+      return;
+    }
+    const previous = state.distance;
+    state.distance += dt;
+    const [wall, hurdle, pair, boostLane] = rowAt(state.score);
+    if (pair && previous < period - pairGap && state.distance >= period - pairGap
+      && state.lane === hurdle && jumpHeight(state) < .35) {
+      runnerCollision(state);
+      return;
+    }
+    if (state.distance < period) return;
+
+    if (state.lane === wall || (state.lane === hurdle && jumpHeight(state) < .35)) {
+      runnerCollision(state);
+      return;
+    }
+    if (state.lane === boostLane) {
+      state.boost = Math.min(2, state.boost + 1);
+      state.pulse++;
+    }
+    state.score++;
+    state.distance -= period;
+    state.trail = .28;
+  }
+
+  const trackWidth = view => Math.min(view.w - 48, 390);
+
+  function runnerInput(state, action, point, view) {
+    if (action === 'tap' && point) {
+      const width = trackWidth(view);
+      const desired = Rules.clamp(Math.floor((point.x - (view.w - width) / 2) / (width / 3)), 0, 2);
+      action = desired < state.lane ? 'left' : desired > state.lane ? 'right' : 'up';
+    }
+    if (action === 'left' || action === 'swipeLeft') state.lane = Math.max(0, state.lane - 1);
+    if (action === 'right' || action === 'swipeRight') state.lane = Math.min(2, state.lane + 1);
+    if ((action === 'up' || action === 'activate' || action === 'swipeUp')
+      && state.jump === 0 && state.recovery === 0) {
+      const row = rowAt(state.score);
+      const long = state.boost > 0 && row?.[2] && row[1] === state.lane
+        && state.distance < period - pairGap;
+      if (long) state.boost--;
+      state.jumpLength = long ? longJumpTime : jumpTime;
+      state.jump = state.jumpLength;
+    }
+  }
+
+  function drawRunner(state, ctx, view) {
+    const width = trackWidth(view);
+    const left = (view.w - width) / 2;
+    const laneWidth = width / 3;
+    const laneX = lane => left + (lane + .5) * laneWidth;
+    const ground = view.bottom - Math.min(42, (view.bottom - view.top) * .17);
+    const reach = Math.max(30, ground - view.top - 18);
+    const scale = Math.min(1, reach / 220);
+
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = COLORS.ink;
+    ctx.beginPath();
+    for (let lane = 0; lane <= 3; lane++) {
+      const x = left + lane * laneWidth;
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, view.h);
+    }
+    ctx.stroke();
+    ctx.fillStyle = COLORS.blue;
+    for (let y = (state.time * 55) % 32 - 32; y < view.h; y += 32) {
+      ctx.fillRect(left - 7, y, 5, 2);
+      ctx.fillRect(left + width + 2, y, 5, 2);
+    }
+    // Signal runners stay on the rail outside the three playable lanes.
+    const sideRunnerY = index => view.top + (view.bottom - view.top) * (.5 + .31 * Math.sin(state.time * .9 + index * 2));
+    triangle(ctx, left - 12, sideRunnerY(0), 9, -Math.PI / 2, COLORS.orange);
+    triangle(ctx, left + width + 12, sideRunnerY(1), 9, -Math.PI / 2, COLORS.violet);
+    for (let i = state.trail > 0 && state.score > 0 ? -1 : 0; i < 2; i++) {
+      const row = rowAt(state.score + i);
+      if (!row) break;
+      const y = ground - reach * (i + 1 - state.distance / period);
+      const [wall, hurdle, pair, boostLane] = row;
+      const half = laneWidth * .32;
+      ctx.fillStyle = COLORS.wine;
+      ctx.fillRect(laneX(wall) - half, y - 22 * scale, half * 2, 22 * scale);
+      ctx.fillStyle = COLORS.yellow;
+      ctx.strokeStyle = pair ? COLORS.violet : COLORS.ink;
+      ctx.fillRect(laneX(hurdle) - half, y - 7 * scale, half * 2, 7 * scale);
+      ctx.strokeRect(laneX(hurdle) - half, y - 7 * scale, half * 2, 7 * scale);
+      if (pair) {
+        const front = y + reach * pairGap / period;
+        if (front < ground + Math.max(22, reach * .14)) {
+          ctx.fillRect(laneX(hurdle) - half, front - 7 * scale, half * 2, 7 * scale);
+          ctx.strokeRect(laneX(hurdle) - half, front - 7 * scale, half * 2, 7 * scale);
+        }
+      }
+      if (i >= 0 && boostLane !== undefined) {
+        triangle(ctx, laneX(boostLane), y - 10 * scale, 10, -Math.PI / 2, COLORS.violet);
+        triangle(ctx, laneX(boostLane), y - 17 * scale, 8, -Math.PI / 2, COLORS.blue);
+      }
+    }
+
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillRect(left, ground + 1, width, 2);
+    const side = Math.min(laneWidth * .42, Math.max(16, 29 * scale));
+    const height = jumpHeight(state) * Math.max(26, state.jumpLength === longJumpTime ? 65 * scale : 44 * scale);
+    const x = laneX(state.lane);
+    if (state.jump) {
+      ctx.fillStyle = COLORS.ink;
+      ctx.fillRect(x - side / 2, ground - 2, side, 2);
+      ctx.save();
+      ctx.translate(x, ground - height - side / 2);
+      ctx.rotate(jumpHeight(state) * .32);
+    } else {
+      ctx.save();
+      ctx.translate(x, ground - side / 2);
+    }
+    ctx.fillStyle = heroColor(view.kind);
+    ctx.fillRect(-side / 2, -side / 2, side, side);
+    ctx.restore();
+    if (state.boost) {
+      const label = 'ДЛИННЫЙ ПРЫЖОК ×' + state.boost;
+      ctx.font = '700 12px Titul, sans-serif';
+      ctx.textAlign = 'center';
+      const textWidth = ctx.measureText(label).width + 13;
+      ctx.fillStyle = COLORS.light;
+      ctx.fillRect(view.w / 2 - textWidth / 2, view.bottom - 18, textWidth, 17);
+      ctx.fillStyle = COLORS.violet;
+      ctx.fillText(label, view.w / 2, view.bottom - 5);
+    }
+    ctx.restore();
+  }
+
+
+InfinityPortals.speed={create:runnerState,update(s,dt){updateRunner(s,dt*Math.min(1.7,1+Math.floor(s.score/14)*.07));},draw:drawRunner,input:runnerInput,level:s=>Math.floor(s.score/14)+1,rowAt};
+})();
+
 /* A square clears the wall and lands beside fragments to assemble them. */
 'use strict';
 
@@ -17,7 +206,7 @@
   const speedStep = 0.025;
 
   // Each position is [horizontal offset, height above ground, angle].
-  const groups = [
+  const templates = [
     { x: 0.53, pieces: [
       { form: 'circle', color: 'yellow', w: 0.037, h: 0.037, from: [-0.043, 0.019, 0], to: [0.002, 0.113, 0] },
       { form: 'rectangle', color: 'red', w: 0.061, h: 0.031, from: [0.006, 0.018, 0.1], to: [0.004, 0.076, -0.42] },
@@ -37,6 +226,8 @@
       { form: 'circle', color: 'blue', w: 0.037, h: 0.037, from: [-0.040, 0.020, 0], to: [-0.026, 0.019, 0] },
     ] },
   ];
+  let groups=templates;
+  function configure(level){const r=InfinityRules.rng(InfinityRules.seed(level,29,5)); wall.y=.46+r()*.09;wall.h=ground-wall.y;groups=templates.map((g,i)=>({...g,x:[.54,.70,.86][i]+(r()-.5)*.045,pieces:g.pieces.map(p=>({...p,to:[p.to[0],p.to[1],p.to[2]+(r()-.5)*.9]}))}));}
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
   const bounded = (value, min, max, fallback) => Number.isFinite(value) ? clamp(value, min, max) : fallback;
   const inside = (p, r) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
@@ -198,7 +389,7 @@
     return restored;
   }
 
-  CampaignModes[5] = {
+  const mode = CampaignModes[5] = {
     goal: groups.length,
     hint: 'перелети стену · приземлись у деталей для сборки',
     create(saved) {
@@ -300,5 +491,12 @@
         }
       }
     },
+  };
+  InfinityPortals.proun={
+    create(saved){const level=Math.max(1,Math.floor(saved?.level||1));configure(level);return {...mode.create(saved),level,completed:Math.max(0,Math.floor(saved?.completed||0)),transition:0};},
+    update(s,dt){mode.update(s,dt);if(s.score>=mode.goal){s.transition+=dt;if(s.transition>=.42){const completed=s.completed+1,level=s.level+1;configure(level);Object.assign(s,mode.create(null),{level,completed,transition:0});}}},
+    draw(s,ctx,v){mode.draw(s,ctx,v);},
+    input(s,a,p,v){mode.input(s,a,p,v);},
+    level:s=>s.level
   };
 })();

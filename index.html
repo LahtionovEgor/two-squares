@@ -127,253 +127,41 @@ body {
 .row .btn + .btn { margin-top: 0; }
 [hidden] { display: none !important; }
 
-/* ===== HUD А «Титры»: открытая композиция на бумаге ===== */
-.hud {
-  position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0,1fr) 44px;
-  column-gap: 12px; row-gap: 7px; align-items: start; color: var(--ink);
-  font: 700 14px/1.2 "Titul", sans-serif;
-}
-.hud-title { grid-column: 1; margin: 0; font: 700 clamp(17px,5.2vw,27px)/1.15 "Titul",sans-serif; overflow-wrap: anywhere; }
-.hud-name { color: var(--red); }
-.hud-hint { grid-column: 1/-1; margin: 0; font: 700 clamp(12px,3.5vw,15px)/1.3 "Manrope",sans-serif; color: var(--red-text); }
-.hud-stats { grid-column: 1/-1; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
-.hud-energy { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.hud-energy i { width: 11px; height: 11px; border-radius: 50%; background: var(--blue); }
-.hud-lives, .hud-letters { display: inline-flex; align-items: center; gap: 3px; flex-wrap: wrap; }
-.hud-lives i { width: 10px; height: 10px; background: var(--red); }
-.hud-letter { display: inline-flex; width: 15px; height: 15px; box-sizing: border-box; border: 1.5px solid var(--ink); align-items: center; justify-content: center; font-size: 10px; }
-.hud-letter.collected { background: var(--ink); color: var(--light); }
-.hud-pause {
-  grid-column: 2; grid-row: 1; justify-self: end; width: 44px; height: 44px; padding: 0;
-  box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px;
-  background: var(--light); border: 2px solid var(--ink); border-radius: 0;
-}
-.hud-pause i { width: 5px; height: 16px; background: var(--ink); }
-.hud-pause:active { background: var(--red); }
-.hud-pause:active i { background: var(--light); }
 
-/* ===== Пауза: реплика в рамке посреди экрана ===== */
-.pause {
-  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
-  padding: 0 var(--side); pointer-events: auto;
-}
-.pause-box { width: 100%; max-width: 360px; box-sizing: border-box; padding: 22px 20px 20px; background: var(--light); border: 2px solid var(--ink); }
-.pause-box .cap-title { margin-bottom: 18px; }
-
-</style>
-</head>
-<body>
-
-<!-- Холст: всё, что движется, рисует game.js -->
-<canvas id="scene"></canvas>
-
-<!-- ===== Меню ===== -->
+[hidden]{display:none!important}
+#menu{pointer-events:none;justify-content:space-between}
+#menu .buttons{padding:0;pointer-events:auto}
+#menu .logo-sub{font-size:clamp(20px,6vw,42px)}
+#choices{display:flex;gap:8px;margin-bottom:12px}
+#choices button{flex:1;background:var(--light);color:var(--ink);border:1px solid var(--ink);font:700 12px Manrope,sans-serif;padding:9px;min-height:44px}
+#choices button[aria-pressed=true]{border:2px solid var(--red)}
+#choices i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:middle}
+#hud{position:absolute;inset:0;pointer-events:none;z-index:2;padding:var(--top) 14px 0;height:max-content;box-sizing:border-box;display:flex;justify-content:space-between;align-items:flex-start}
+#hud button{pointer-events:auto}
+#leftHud{display:grid;gap:7px}
+.hudBtn{width:44px;height:44px;display:grid;place-items:center;background:rgba(251,250,243,.94);border:1.5px solid var(--ink);color:var(--ink);font:700 20px Titul,sans-serif}
+.hudBtn:active{background:var(--red);color:var(--light)}
+#energyCard{min-width:110px;text-align:right;background:rgba(251,250,243,.94);padding:9px 10px 7px;border:1.5px solid var(--ink);font:700 11px Manrope,sans-serif;pointer-events:none}
+#energyCard.boost{border-color:var(--red)}
+#energyDots{display:flex;gap:4px;justify-content:flex-end;margin-bottom:4px}
+#energyDots i{width:6px;height:6px;border-radius:50%;background:#c9c4b8}
+#energyDots .filled{background:var(--blue)}
+#metric{letter-spacing:.04em}
+#value{font:700 16px Titul,sans-serif;display:block;margin-top:3px}
+.modal{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:rgba(23,21,19,.25);padding:var(--top) 18px var(--bottom);box-sizing:border-box;pointer-events:auto}
+.modalBox{background:var(--light);border:2px solid var(--ink);max-width:360px;width:100%;padding:20px;box-sizing:border-box;max-height:100%;overflow:auto;touch-action:pan-y}
+.modalBox h2{margin-bottom:16px}
+.modalBox p{line-height:1.55}
+.version{font-size:10px;text-align:right;margin:9px 0 0;color:var(--gray)}
+@media(max-height:500px){#menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}#menu .buttons{justify-self:end}#menu .stage{display:none}#menu .logo{font-size:clamp(40px,10vw,76px)}.btn{padding:12px 10px;font-size:16px}.btn+.btn{margin-top:7px}}
+</style></head>
+<body><canvas id="scene" aria-label="Игровое поле"></canvas>
 <section id="menu" class="screen active">
-  <h1 class="logo">ПРО&nbsp;2<span class="logo-squares" aria-label="квадрата"><i class="black"></i><i class="red"></i></span></h1>
-  <div class="logo-sub">ИГРА</div>
-  <p class="small">по «Супрематическому сказу про&nbsp;2&nbsp;квадрата» Эля Лисицкого</p>
-  <div class="stage" id="menuStage"></div> <!-- низ этого места = линия земли -->
-  <div class="buttons">
-    <button class="btn btn-red" id="btnPlay">Играть</button>
-    <button class="btn btn-note" id="btnMap">Карта мира</button>
-    <button class="btn btn-note" id="btnSoundToggle">Звук: вкл</button>
-    <p class="small" id="browserNote" hidden>Открыто в браузере. Играть в Telegram: <a href="https://t.me/two_squares_bot">@two_squares_bot</a></p>
-  </div>
+<div><h1 class="logo">ПРО&nbsp;2<span class="logo-squares" aria-label="квадрата"><i class="black"></i><i class="red"></i></span></h1><div class="logo-sub">БЕСКОНЕЧНОСТЬ</div><p class="small">Мир не заканчивается. Он меняет свою форму.</p></div><div class="stage"></div>
+<div class="buttons"><div id="choices"><button id="chooseRed" aria-pressed="true"><i style="background:#D2241B"></i>Красный</button><button id="chooseBlack" aria-pressed="false"><i style="background:#171513"></i>Чёрный</button></div><button class="btn btn-red" id="play">Играть / продолжить</button><button class="btn btn-note" id="sound">Звук: вкл</button><p class="version">2.0 · сборка 11</p></div>
 </section>
-
-<!-- ===== Мир: прозрачные титры А поверх движущегося мира на весь экран ===== -->
-<section id="world" class="screen">
-  <div class="hud" id="worldHud">
-    
-    <button class="hud-pause" id="btnPause" aria-label="Пауза"><i></i><i></i></button>
-    
-    <div class="hud-stats">
-      <span class="hud-lives" id="hudLives" aria-label="3 жизни"></span>
-      <span class="hud-energy"><i></i><span id="hudEnergy">0 / 100</span><span id="hudMetric" class="sr-only">Энергия</span></span>
-      <span class="hud-letters" id="hudLetters" aria-label="Буквы: 0 из 5"></span><span id="hudLetterGoal"></span>
-    </div>
-  </div>
-  <!-- Пауза -->
-  <div class="pause" id="pause" hidden>
-    <div class="pause-box">
-      <h2 class="cap-title"><em>ПАУЗА</em></h2>
-      <button class="btn btn-red" id="btnResume">Продолжить</button>
-      <button class="btn btn-note" id="pauseHelp">Как играть</button><button class="btn btn-note" id="pauseMap">Карта мира</button><button class="btn btn-note" id="btnToMenu">В меню</button>
-    </div>
-  </div>
-</section>
-
-<!-- Карта и движок. При изменении файла увеличивайте номер ?v= -->
-<script src="world.js?v=4"></script>
-<script src="game.js?v=9"></script>
-
-<script>
-'use strict';
-const BUILD = '10 · 0.4 · 07.12.2026';
-
-// ===================== Telegram =====================
-const tg = window.Telegram && window.Telegram.WebApp;
-// Внутри Telegram есть данные запуска; в обычном браузере их нет
-const inTelegram = !!(tg && tg.initData);
-const tgAtLeast = (v) => inTelegram && tg.isVersionAtLeast(v);
-let telegramActive = true;
-
-function setupTelegram() {
-  if (!inTelegram) {
-    document.getElementById('browserNote').hidden = false;
-    return;
-  }
-  tg.ready();  // Telegram убирает заставку загрузки
-  tg.expand(); // на всю высоту
-  // Цвет шапки и фона Telegram — под бумагу
-  try { tg.setHeaderColor('#EAE3D5'); tg.setBackgroundColor('#EAE3D5'); } catch (e) {}
-  if (tgAtLeast('7.10')) try { tg.setBottomBarColor('#EAE3D5'); } catch (e) {}
-  // Запрет свайпа вниз: случайно не закроем игру пальцем
-  if (tgAtLeast('7.7')) tg.disableVerticalSwipes();
-  // Полный экран и запрет поворота — только на телефонах и планшетах
-  const mobile = ['ios', 'android', 'android_x'].includes(tg.platform);
-  if (mobile && tgAtLeast('8.0')) {
-    tg.requestFullscreen();
-    tg.lockOrientation();
-  }
-  // Кнопка «Назад» Telegram ведёт в меню
-  tg.BackButton.onClick(() => { haptic('light'); showScreen('menu'); });
-  // Отступы меняются при входе в полный экран и повороте
-  ['fullscreenChanged', 'safeAreaChanged', 'contentSafeAreaChanged', 'viewportChanged']
-    .forEach((ev) => tg.onEvent(ev, layout));
-  // Telegram и браузер могут сообщить о сворачивании в разном порядке.
-  if (tgAtLeast('8.0')) {
-    telegramActive = tg.isActive !== false;
-    tg.onEvent('deactivated', () => { telegramActive = false; syncGameActivity(); });
-    tg.onEvent('activated', () => { telegramActive = true; syncGameActivity(); });
-  }
-}
-
-// Отступы сверху и снизу: вырез телефона + кнопки Telegram
-function layout() {
-  if (inTelegram && tgAtLeast('8.0')) {
-    const safe = tg.safeAreaInset || {};
-    const content = tg.contentSafeAreaInset || {};
-    const top = (safe.top || 0) + (content.top || 0);
-    const bottom = (safe.bottom || 0) + (content.bottom || 0);
-    document.documentElement.style.setProperty('--top', (top + 16) + 'px');
-    document.documentElement.style.setProperty('--bottom', (bottom + 16) + 'px');
-  }
-  Game.resize();
-  syncHudBounds();
-  // Линия земли в меню проходит по низу пустого места над кнопками.
-  // Меряем, только когда меню на экране (у скрытого меню размеры нулевые).
-  const stage = document.getElementById('menuStage').getBoundingClientRect();
-  if (stage.bottom > 0) Game.groundY = stage.bottom;
-}
-
-// Измеряем границу титров только для ввода и подсказок; мир рисуется на весь экран.
-function syncHudBounds() {
-  const hud = document.getElementById('worldHud');
-  if (current !== 'world') { Game.hudBottom = 0; return; }
-  const bottom = Math.ceil(hud.getBoundingClientRect().bottom + 12);
-  Game.hudBottom = Math.max(0, Math.min(Game.h, bottom));
-}
-if (typeof ResizeObserver !== 'undefined') {
-  new ResizeObserver(syncHudBounds).observe(document.getElementById('worldHud'));
-}
-
-// Вибрация (только в Telegram). kind: light, medium, heavy, success, error
-function haptic(kind) {
-  if (!tgAtLeast('6.1')) return;
-  if (kind === 'success' || kind === 'error' || kind === 'warning') {
-    tg.HapticFeedback.notificationOccurred(kind);
-  } else {
-    tg.HapticFeedback.impactOccurred(kind);
-  }
-}
-
-// ===================== Сохранение =====================
-function localGet(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
-function localSet(key, value) { try { localStorage.setItem(key, value); } catch (e) {} }
-
-// ===================== Звук =====================
-// Короткий «бип», как в ролике: звук синтезируется кодом, без файлов.
-// Браузер разрешает звук только после касания — поэтому по кнопке.
-let audio = null;
-function blip() {
-  const Ctx = window.AudioContext || window.webkitAudioContext;
-  if (!Ctx) return;
-  audio = audio || new Ctx();
-  if (audio.state === 'suspended') audio.resume();
-  const t = audio.currentTime;
-  [660, 990].forEach((freq, i) => {
-    const osc = audio.createOscillator();
-    const gain = audio.createGain();
-    const start = t + i * 0.09;
-    osc.type = 'square';
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(0.12, start + 0.01);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.08);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(start);
-    osc.stop(start + 0.09);
-  });
-}
-
-// ===================== Экраны =====================
-let current = 'menu';
-function showScreen(name) {
-  current = name;
-  document.getElementById('pause').hidden = true;
-  Game.setPaused(false);
-  document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === name));
-  Game.setScene(name);
-  layout(); // пересчитать землю, если вернулись в меню
-  if (inTelegram) name === 'menu' ? tg.BackButton.hide() : tg.BackButton.show();
-}
-
-document.getElementById('btnPause').addEventListener('click', () => { haptic('light'); pauseGame(); });
-document.getElementById('btnResume').addEventListener('click', () => {
-  haptic('light');
-  document.getElementById('pause').hidden = true;
-  Game.setPaused(false);
-});
-document.getElementById('btnToMenu').addEventListener('click', () => { haptic('light'); showScreen('menu'); });
-// Чтобы на iPhone кнопки темнели при нажатии
-document.addEventListener('touchstart', () => {}, { passive: true });
-
-// ===================== Титры и пауза =====================
-// Пауза: мир замирает, поверх — реплика «Пауза». Только во время игры.
-function pauseGame() {
-  if (current !== 'world') return;
-  Game.setPaused(true);
-  document.getElementById('pause').hidden = false;
-}
-
-Game.onFeel = (kind) => haptic(kind);
-
-// ===================== Пауза при сворачивании =====================
-function syncGameActivity() {
-  if (document.hidden || !telegramActive) {
-    pauseGame();
-    Game.pause();
-  } else {
-    Game.resume();
-  }
-}
-document.addEventListener('visibilitychange', syncGameActivity);
-
-// ===================== Старт =====================
-Game.init(document.getElementById('scene'));
-setupTelegram();
-syncGameActivity();
-layout();
-window.addEventListener('resize', layout);
-// Когда шрифты догрузятся, высота титула может чуть измениться — пересчитаем землю
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(layout);
-</script>
-<script src="src/rules.js?v=5"></script>
-<script src="src/campaign.js?v=3"></script>
-<script src="src/zones-motion.js?v=2"></script>
-<script src="src/zones-proun.js?v=1"></script>
-<script src="src/zones-finale.js?v=3"></script>
-<script src="src/mvp.js?v=10"></script>
-</body>
-</html>
+<div id="hud" hidden><div id="leftHud"><button class="hudBtn" id="exit" aria-label="Закрыть">×</button><button class="hudBtn" id="pauseBtn" aria-label="Пауза">Ⅱ</button></div><div id="energyCard"><div id="energyDots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span id="metric">ЭНЕРГИЯ 0/10</span><strong id="value">0</strong></div></div>
+<section class="modal" id="pause" hidden><div class="modalBox"><h2 class="cap-title"><em>ПАУЗА</em></h2><button class="btn btn-red" id="resume">Продолжить</button><button class="btn btn-note" id="returnWorld" hidden>Вернуться в мир</button><button class="btn btn-note" id="how">Как играть</button><button class="btn btn-note" id="toMenu">В меню</button></div></section>
+<section class="modal" id="help" hidden><div class="modalBox"><h2 class="cap-title">КАК <em>ИГРАТЬ</em></h2><p id="helpText"></p><button class="btn btn-red" id="helpBack">Назад</button></div></section>
+<script src="src/infinity-rules.js?v=11"></script><script src="src/infinity-portals.js?v=11"></script><script src="src/infinity.js?v=11"></script>
+</body></html>
