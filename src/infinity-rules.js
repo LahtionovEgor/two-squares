@@ -27,7 +27,7 @@ const InfinityRules = (function makeInfinity(){
    case 0:a+=.12*Math.sin(t*.6+o.phase);break;
    case 1:x+=25*Math.cos(t*1.1+o.phase);y+=22*Math.sin(t*.9+o.phase);a+=t*.5;harm=true;break;
    case 2:x+=32*Math.cos(t*.75+o.phase);y+=32*Math.sin(t*.75+o.phase);kind='ring';harm=true;break;
-   case 3:kind='vector';solid=false;a=Math.PI/4+o.phase*.35;break;
+   case 3:kind='vector';solid=false;a=Math.atan2(-35,55);break;
    case 4:a=0;w=42;h=42;solid=Math.sin(t*.8+o.phase)>.05;break;
    case 5:kind='mirror';x+=clamp((o.x-p.x)*.22,-30,30);y+=clamp((p.y-o.y)*.22,-30,30);a=-o.a;break;
    case 6:kind='gravity';r=18;solid=true;break;
@@ -55,6 +55,8 @@ const InfinityRules = (function makeInfinity(){
   const chunks=nearby(s,155), length=Math.hypot(dir.x,dir.y), factor=length>1?1/length:1, speed=(s.kind==='black'?160:200)*(s.boost>0?BOOST:1), z=area(s.x,s.y);let fx=0,fy=0;
   if(z===3){fx=55;fy=-35;}
   const shapes=[];for(const c of chunks)for(const o of c.objects){const sh=shape(o,c.z,s.time,s);shapes.push(sh);if(sh.kind==='gravity'){const dx=sh.x-s.x,dy=sh.y-s.y,d=Math.hypot(dx,dy);if(d>1&&d<125){const f=90*(1-d/125);fx+=dx/d*f;fy+=dy/d*f;}}}
+  // Portal attraction only while deliberately steering toward it.
+  for(const c of chunks){if(!c.portal||s.portalLock)continue;const dx=c.portal.x-s.x,dy=c.portal.y-s.y,d=Math.hypot(dx,dy);if(d>0&&d<80&&length>.15&&(dir.x*dx+dir.y*dy)>0){const f=90*(1-d/80);fx+=dx/d*f;fy+=dy/d*f;}}
   const grip=1-Math.exp(-dt*(s.kind==='black'?6:14));s.vx=lerp(s.vx,dir.x*factor*speed+fx,grip);s.vy=lerp(s.vy,dir.y*factor*speed+fy,grip);
   let impact=false;
   for(const axis of ['x','y']){const vel=axis==='x'?'vx':'vy',p={x:s.x,y:s.y};p[axis]+=s[vel]*dt;const blocked=shapes.find(o=>overlap(p,o)&&!overlap(s,o));if(blocked){s[vel]=0;if(blocked.harm&&!s.guard){impact=true;s.guard=1;s.boost=0;s.energy=Math.max(0,s.energy-2);}}else s[axis]=p[axis];}
