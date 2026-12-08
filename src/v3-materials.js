@@ -276,6 +276,9 @@ const V3Materials = (() => {
         return { pass: true };
       case 'phase':
         if (impact && shape.solid) addEvent(events, material, shape);
+        // The front of a sliding gate blocks the approach without carrying
+        // the player sideways as the leaves retract into the corridor walls.
+        if (shape.kind === 'gate' && Math.abs(contact.nx) > .5) return { restitution: 0, friction: 0 };
         return { restitution: .58, friction: .05 };
       case 'resonant':
         if (impact && emitWave(world,shape,entry)) addEvent(events,material,shape,3);

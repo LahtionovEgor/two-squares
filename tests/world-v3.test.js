@@ -221,3 +221,19 @@ for (const kind of ['red', 'black']) {
   assert.ok(late.total >= 25);
 }
 console.log('Integrated traversal: both heroes pass open gates, wait at closed gates, cross open fracture and escape late squeeze');
+
+const reportedGrid = W.gridPlan(7, -10, 0);
+const reportedCenter = (reportedGrid.pockets[0].x + reportedGrid.pockets[1].x) / 2;
+const closedTime = (3.60 - reportedGrid.gatePhase + reportedGrid.gatePeriod) % reportedGrid.gatePeriod;
+for (const kind of ['red', 'black']) {
+  for (const [side, dx] of [[0, 1], [1, -1]]) {
+    const pocket = reportedGrid.pockets[side];
+    const waiting = S.create({ ...pocket, kind, time: closedTime });
+    simulate(waiting, .8, { x:dx, y:0 });
+    assert.ok(dx * (waiting.x - reportedCenter) < -15, 'a closed gate still blocks entry');
+    simulate(waiting, 2, { x:dx, y:0 });
+    assert.ok(dx * (waiting.x - reportedCenter) > 15, 'held input crosses when the gate reopens');
+    assert.ok(Math.abs(waiting.y - pocket.y) < 1, 'retracting leaves do not drag the hero sideways');
+  }
+}
+console.log('Grid regression: closed gates reopen while both heroes hold straight input from either side');

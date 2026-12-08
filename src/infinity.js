@@ -106,9 +106,13 @@
   V3Physics.reset(s);
   resetInput();save();syncUI();
  }
+ const dragRadius=40;
  function direction(){
   let x=0,y=0;if(keys.has('ArrowLeft')||keys.has('KeyA'))x--;if(keys.has('ArrowRight')||keys.has('KeyD'))x++;if(keys.has('ArrowUp')||keys.has('KeyW'))y--;if(keys.has('ArrowDown')||keys.has('KeyS'))y++;
-  if(pointer&&mode==='world'){x=(pointer.x-pointer.ox)/40;y=(pointer.y-pointer.oy)/40;}
+  if(!keys.size&&pointer&&mode==='world'){
+   x=(pointer.x-pointer.ox)/dragRadius;
+   y=(pointer.y-pointer.oy)/dragRadius;
+  }
   const d=Math.hypot(x,y);return d>1?{x:x/d,y:y/d}:{x,y};
  }
  const tips={
@@ -290,9 +294,54 @@
  }
  function portalInput(a,p){if(screen==='game'&&!paused&&!travel&&mode!=='world')InfinityPortals[mode].input(ps,a,p,view());}
  const pos=e=>{const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
- canvas.addEventListener('pointerdown',e=>{if(screen==='menu'&&!overlay&&mode==='world'){const p=pos(e);if(p.y>h*.25&&p.y<h*.62){s.kind=p.x<w/2?'black':'red';save();syncUI();}return;}if(screen!=='game'||paused||pointer||travel)return;const p=pos(e);pointer={id:e.pointerId,x:p.x,y:p.y,ox:p.x,oy:p.y};safe(()=>canvas.setPointerCapture(e.pointerId));});
- canvas.addEventListener('pointermove',e=>{if(pointer?.id!==e.pointerId)return;Object.assign(pointer,pos(e));if(mode==='speed'&&!pointer.sent){const dx=pointer.x-pointer.ox,dy=pointer.y-pointer.oy;if(Math.hypot(dx,dy)>26){portalInput(Math.abs(dx)>Math.abs(dy)?dx>0?'swipeRight':'swipeLeft':dy>0?'swipeDown':'swipeUp',pointer);pointer.sent=true;}}});
- canvas.addEventListener('pointerup',e=>{if(pointer?.id!==e.pointerId)return;const p=pos(e),dx=p.x-pointer.ox,dy=p.y-pointer.oy;const sent=pointer.sent;pointer=null;if(mode==='world'){if(Math.hypot(dx,dy)<12&&Math.hypot(s.vx,s.vy)<30){const now=performance.now();if(now-lastTap<340){if(I.switchHero(s)){lastTap=-1000;feel('light');save();syncUI();}}else lastTap=now;}return;}if(!sent){if(Math.hypot(dx,dy)>26){portalInput(Math.abs(dx)>Math.abs(dy)?dx>0?'swipeRight':'swipeLeft':dy>0?'swipeDown':'swipeUp',p);}else portalInput('tap',p);}});
+ const swipe=(dx,dy)=>Math.abs(dx)>Math.abs(dy)?dx>0?'swipeRight':'swipeLeft':dy>0?'swipeDown':'swipeUp';
+ canvas.addEventListener('pointerdown',e=>{
+  if(e.button>0)return;
+  const p=pos(e);
+  if(screen==='menu'&&!overlay&&mode==='world'){
+   if(p.y>h*.25&&p.y<h*.62){s.kind=p.x<w/2?'black':'red';save();syncUI();}
+   return;
+  }
+  if(screen!=='game'||paused||pointer||travel)return;
+  pointer={id:e.pointerId,x:p.x,y:p.y,ox:p.x,oy:p.y,startX:p.x,startY:p.y,dragged:false};
+  safe(()=>canvas.setPointerCapture(e.pointerId));
+ });
+ canvas.addEventListener('pointermove',e=>{
+  if(pointer?.id!==e.pointerId)return;
+  if(e.pointerType==='mouse'&&e.buttons===0){pointer=null;lastTap=-1000;return;}
+  Object.assign(pointer,pos(e));
+  const dx=pointer.x-pointer.ox,dy=pointer.y-pointer.oy;
+  const distance=Math.hypot(dx,dy);
+  if(mode==='world'){
+   pointer.dragged||=Math.hypot(pointer.x-pointer.startX,pointer.y-pointer.startY)>=12;
+   // Follow a long drag so reversing near a screen edge needs only a short move.
+   if(distance>dragRadius){
+    pointer.ox=pointer.x-dx/distance*dragRadius;
+    pointer.oy=pointer.y-dy/distance*dragRadius;
+   }
+  }else if(mode==='speed'&&!pointer.sent&&distance>26){
+   portalInput(swipe(dx,dy),pointer);
+   pointer.sent=true;
+  }
+ });
+ canvas.addEventListener('pointerup',e=>{
+  if(pointer?.id!==e.pointerId)return;
+  const p=pos(e),dx=p.x-pointer.startX,dy=p.y-pointer.startY;
+  const {sent,dragged}=pointer;
+  pointer=null;
+  const distance=Math.hypot(dx,dy);
+  if(mode==='world'){
+   if(dragged||distance>=12||Math.hypot(s.vx,s.vy)>=30){lastTap=-1000;return;}
+   const now=performance.now();
+   if(now-lastTap<340){if(I.switchHero(s)){lastTap=-1000;feel('light');save();syncUI();}}
+   else lastTap=now;
+   return;
+  }
+  if(!sent)portalInput(distance>26?swipe(dx,dy):'tap',p);
+ });
+ canvas.addEventListener('pointerleave',e=>{
+  if(pointer?.id===e.pointerId&&!canvas.hasPointerCapture?.(e.pointerId))pointer=null;
+ });
  for(const ev of ['pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{if(pointer?.id===e.pointerId)pointer=null;});
  const keyMap={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Space:'activate'};
  window.addEventListener('keydown',e=>{if(e.code==='Escape'&&overlay){overlay='';syncUI();return;}if(e.code==='Escape'&&screen==='game'){e.preventDefault();paused?($('resume').click()):pauseGame();return;}if(screen!=='game'||paused||travel||e.target?.tagName==='BUTTON'||!keyMap[e.code])return;e.preventDefault();if(mode==='world'){if(e.code!=='Space')keys.add(e.code);}else if(!e.repeat)portalInput(keyMap[e.code]);});

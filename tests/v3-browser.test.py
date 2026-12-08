@@ -159,6 +159,57 @@ def open_fixture(page, position, modes=None):
     page.locator('#hud').wait_for()
 
 
+def wall_retreat(browser, url):
+    for device in ('touch', 'mouse', 'keyboard'):
+        viewport = {'width': 390, 'height': 844}
+        with browser.new_context(viewport=viewport, has_touch=device == 'touch') as context:
+            page, errors = browser_page(context)
+            install_fixture_staging(page)
+            page.goto(url)
+            session = context.new_cdp_session(page)
+
+            def touch(event, x=None):
+                points = [] if x is None else [{'x': x, 'y': 420}]
+                session.send('Input.dispatchTouchEvent', {'type': event, 'touchPoints': points})
+
+            for hero in ('red', 'black'):
+                open_fixture(page, {'x': 1480, 'y': 500, 'kind': hero})
+                # Observe the square without pausing or clearing live input.
+                page.evaluate('''() => {
+                  const step = V3Simulation.step;
+                  V3Simulation.step = (world, dt, direction) => {
+                    const result = step(world, dt, direction);
+                    window.wallProbe = world.x;
+                    return result;
+                  };
+                }''')
+                if device == 'touch':
+                    touch('touchStart', 45)
+                    touch('touchMove', 320)
+                else:
+                    page.mouse.move(45, 420)
+                    page.mouse.down()
+                    page.mouse.move(320, 420)
+                try:
+                    page.wait_for_function('window.wallProbe > 1514')
+                    if device == 'touch':
+                        touch('touchMove', 245)
+                    elif device == 'mouse':
+                        page.mouse.move(245, 420)
+                    else:
+                        page.keyboard.down('ArrowLeft')
+                    page.wait_for_function('window.wallProbe < 1498', timeout=1500)
+                finally:
+                    if device == 'touch':
+                        touch('touchEnd')
+                    else:
+                        page.mouse.up()
+                    if device == 'keyboard':
+                        page.keyboard.up('ArrowLeft')
+                print(f'PASS grid wall retreat: {hero}, {device}')
+            assert not errors, errors
+
+
 def current_position(page):
     page.click('#pauseBtn')
     position = save(page)['world']
@@ -181,6 +232,17 @@ def passages(page, cases, directory):
             else:
                 assert x > middle + 12, (name, x, y, middle)
             print(f'PASS {name} {label}: x={x:.2f} at gate x={middle:.2f}')
+
+    case = cases['grid']
+    start = case['start']
+    middle = (start['x'] + case['end']['x']) / 2
+    phase = (3.60 - case['phase']) % case['period']
+    for hero in ('red', 'black'):
+        open_fixture(page, {**start, 'kind': hero, 'time': phase})
+        hold_key(page, 'ArrowRight', 2800)
+        x, y = current_position(page)
+        assert x > middle + 12 and abs(y - start['y']) < 6, (hero, x, y, start)
+        print(f'PASS grid gate reopening under continuous input: {hero}, x={x:.2f}, y={y:.2f}')
 
 
 def portal_cycles(page, cases, directory):
@@ -317,6 +379,7 @@ def main():
                 browser = playwright.chromium.launch(executable_path=args.chromium)
                 print(f'Chromium {browser.version}')
                 smoke(browser, url, args.screenshots)
+                wall_retreat(browser, url)
                 with browser.new_context(viewport={'width': 390, 'height': 844}) as context:
                     page, errors = browser_page(context)
                     install_fixture_staging(page)
