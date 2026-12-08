@@ -5,3 +5,6 @@
 Тесты: node tests/infinity.test.js; node tests/portals.test.js; node tests/ui.test.js. Ручная приёмка: tests/manual.md.
 Документация: docs/GDD.md, DESIGN.md, ARCHITECTURE.md, ROADMAP.md, V2-MIGRATION.md. Сохранения 2.0 читаются при первом запуске 2.1; исходный ключ не изменяется. Сборка 11 доступна в коммите ca0c7f0ad7a2bf1496a45690eeb2e3dfc3b2650e.
 Статус: программные проверки модели и имитации DOM/Canvas выполнены; реальная приёмка Telegram, визуальный баланс и FPS ожидаются.
+
+## Следующий этап
+Приёмка 2.1 подтверждена владельцем 08.12.2026. В ветке develop/v3 подготовлено [ТЗ 3.0](docs/v3/README.md), [единое задание Codex](docs/v3/CODEX_TASK.md). Это план, не новая игровая сборка. Main не изменять до приёмки.
