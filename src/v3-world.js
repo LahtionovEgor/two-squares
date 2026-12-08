@@ -390,7 +390,7 @@ const V3World = (() => {
       const px = x + u * c - v * s;
       const py = y + u * s + v * c;
       const angle = a + (index % 2 ? Math.PI / 2 : 0);
-      if (Math.hypot(px - START.x, py - START.y) < 148 + Math.hypot(w, h) / 2) return;
+      if (Math.hypot(px - START.x, py - START.y) < 280 + Math.hypot(w, h) / 2) return;
       const link = [5, 14].includes(z) ? `link:${cx},${cy}` : undefined;
       const circle = circular.has(material) || z === 2;
        const radius = Math.hypot(w,h)/2;

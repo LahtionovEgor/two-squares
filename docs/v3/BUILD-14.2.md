@@ -7,3 +7,5 @@
 Проверка в JS-изоляте с адаптером assert: {"focused":"PASS","fullWorld":"PASS","families":[3,3,3,3,2,3,3,3,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,6]}. Полный Node/браузерный прогон не выполнялся.
 
 Дополнительный прогон в JS-изоляте с адаптером assert: {"tests/regions-v3.test.js":"PASS","tests/migration.test.js":"PASS","tests/materials.test.js":"Error: external speed persists for the first 0.25 s with steering","tests/physics.test.js":"PASS","tests/portal-world.test.js":"Error: missing tests/node:fs.js"}.
+
+Стартовая безопасная область расширена до 280 ед. Повторный прогон после исправления: {"tests/materials.test.js":"PASS","tests/world-v3.test.js":"PASS","tests/build-14-2.test.js":"PASS","tests/portal-world.test.js":"PASS"}.
