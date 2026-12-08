@@ -397,6 +397,7 @@ const V3World = (() => {
        if (Math.abs(px-x)+radius>181 || Math.abs(py-y)+radius>181) return;
        for(let pyc=cy-1;pyc<=cy+1;pyc++) for(let pxc=cx-1;pxc<=cx+1;pxc++) {
          if(pxc===cx&&pyc===cy) continue;
+         if(mod(pxc,4)!==2||mod(pyc,4)!==2) continue;
          const nominal=macroType(Math.floor(pxc/4),Math.floor(pyc/4),worldSeed);
          if(nominal===4||nominal===8) continue;
          const p=portalAt(pxc,pyc,area((pxc+.5)*CHUNK,(pyc+.5)*CHUNK,worldSeed),worldSeed);
@@ -539,7 +540,7 @@ const V3World = (() => {
     return {cx, cy, z, key, family, objects, dots, portal};
   }
 
-  function kinematics(object, t) {
+  function kinematics(object, t, hero) {
     const q = t + object.phase;
     if (object.kind === 'gate') {
       const {side, period} = object.throat;
@@ -568,10 +569,13 @@ const V3World = (() => {
     }
     if (object.material === 'hazard') {
       const cycle = mod(q, 5.6);
-      const harm = cycle >= .6 && cycle < 2.24;
+      const dist=hero?Math.hypot(hero.x-object.x,hero.y-object.y):0;
+      const active=!hero||dist<165;
+      const harm = active && cycle >= .6 && cycle < 2.24;
       const strike = harm ? 32 * Math.sin((cycle - .6) / 1.64 * Math.PI) : 0;
-      return {x: object.x + Math.cos(object.axis) * strike, y: object.y + Math.sin(object.axis) * strike,
-        warn: cycle < .6, harm};
+      const aim=hero&&dist>1?Math.atan2(hero.y-object.y,hero.x-object.x):object.axis;
+      return {x: object.x + Math.cos(aim) * strike, y: object.y + Math.sin(aim) * strike,
+        warn: active && cycle < .6, harm};
     }
     if (object.z === 7 && object.material === 'elastic') {
       return {r: object.r * (.9 + .32 * Math.sin(t * 1.35 + object.family * .55 + object.linkOrder*.18))};
@@ -593,8 +597,8 @@ const V3World = (() => {
       object.material === 'hazard' || object.material === 'phase' ||
       object.material === 'conveyor' || (object.z === 7 && object.material === 'elastic');
     if (!timeDependent) return object;
-    const now = kinematics(object, time);
-    const next = kinematics(object, time + .001);
+    const now = kinematics(object, time, hero);
+    const next = kinematics(object, time + .001, hero);
     const derivative = key => ((next[key] ?? object[key]) - (now[key] ?? object[key])) * 1000;
     if (object.kind === 'mirrorGate') {
       const peer = hero?.companion;

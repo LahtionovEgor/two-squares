@@ -190,6 +190,19 @@ const V3BlackHole = (() => {
     const t = reduced ? 0 : time;
     const swell = reduced ? 1 : 1 + (intensity - 1) * .13;
     ctx.save();
+    // Warp the actual sampled decorative contours, not physical collision geometry.
+    if(!reduced){
+      const alpha=ctx.globalAlpha;ctx.globalAlpha=alpha*.27;ctx.lineWidth=1;
+      for(let j=0;j<7;j++){
+        const angle=j*Math.PI*2/7+t*.09;
+        ctx.strokeStyle=j%3===0?RED:INK;ctx.beginPath();
+        for(let i=0;i<=24;i++){
+          const r=FIELD-i*6.4;
+          const p=warp(portal,{x:portal.x+r*Math.cos(angle),y:portal.y+r*Math.sin(angle)},t,intensity,false);
+          if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
+        }ctx.stroke();
+      }ctx.globalAlpha=alpha;
+    }
     ctx.translate(portal.x, portal.y);
     ctx.scale(swell, swell);
     const opacity = ctx.globalAlpha;

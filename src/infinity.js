@@ -238,7 +238,7 @@
   }
   for(const body of I.shapes(chunks,s)){
    if(!I.within(body,view,w/(2*zoom)+12,h/(2*zoom)+12))continue;
-   const projected=warped(body);
+   const projected=body.solid?body:warped(body);
    V3View.drawShape(ctx,projected===body?body:{...body,...projected},body.z,fxOn(),s.time);
   }
   const drawnDrops=new Set();

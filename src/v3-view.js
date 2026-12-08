@@ -159,7 +159,7 @@ const V3View = (() => {
     if (!(halfW > 0 && halfH > 0)) return;
 
     const dark = z === 1 || z === 6;
-    const color = dark ? (z===1?'#C3B9AE':shape.repel?'#C3B9AE':red) : z===2?'#77151D':z===5&&shape.linkOrder===1?'#928B80':ink;
+    const color = dark ? (z===1?'#C3B9AE':(shape.repel||shape.polarity===-1)?'#C3B9AE':red) : z===2?'#77151D':z===5&&shape.linkOrder===1?'#928B80':ink;
     const angle = shape.a || 0;
     if (shape.kind === 'wall' && !shape.warn && !circle && !angle) {
       ctx.fillStyle = color;
@@ -183,7 +183,7 @@ const V3View = (() => {
       ctx.strokeStyle=dark?'#766C67':'#928B80';ctx.lineWidth=.85;
       for(let i=1;i<=3;i++)ring(ctx,shape.r+(Math.max(shape.r,shape.range||120)-shape.r)*i/3);
     }
-    if(z===2){
+    if(z===2 && shape.orbit){
       ctx.strokeStyle='#928B80';ctx.lineWidth=.7;
       if(shape.orbit?.rad===0){ring(ctx,65);ring(ctx,105);}
       ctx.fillStyle='rgba(119,21,29,.18)';ctx.strokeStyle=red;
@@ -201,6 +201,7 @@ const V3View = (() => {
       ctx.strokeStyle=shape.material==='booster'?red:color;ctx.lineWidth=shape.material==='booster'?4:2.4;
       ctx.rotate((shape.axis??angle)-angle);
       const length=halfW*.9, height=Math.max(5,halfH*.55);
+      if(shape.material==='booster')ctx.strokeRect(-halfW,-halfH,halfW*2,halfH*2);
       trace(ctx,-length,0,length,0,length-height,-height);
       trace(ctx,length,0,length-height,height);
       ctx.restore();return;
@@ -209,7 +210,7 @@ const V3View = (() => {
 
     if (!field) {
       ctx.fillStyle = dangerous ? red : color;
-      if(z===5&&shape.linkOrder===1){ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();}else ctx.fill();
+      if(z===5&&shape.linkOrder===1){ctx.fillStyle='#A8A095';ctx.fill();ctx.strokeStyle=ink;ctx.lineWidth=1;ctx.stroke();}else ctx.fill();
     } else if (shape.material === 'viscous' || shape.material === 'slick' || shape.material === 'brake') {
       const alpha = ctx.globalAlpha;
       ctx.globalAlpha = alpha * .16;

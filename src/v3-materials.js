@@ -129,7 +129,8 @@ const V3Materials = (() => {
       if (shape.broken) continue;
       const { material } = shape;
       const dx = shape.x - body.x, dy = shape.y - body.y;
-      const d = Math.hypot(dx, dy), range = shape.range || 125;
+      const d = Math.hypot(dx, dy), margin=body.half??10;
+      const range = ['flow','conveyor','slick','brake','viscous'].includes(material) ? Math.max(shape.range||125, Math.hypot(shape.w,shape.h)/2+margin) : shape.range||125;
       if (d >= range) continue;
       const axis = shape.axis ?? shape.a;
       if ((material === 'gravity' || material === 'magnetic') && d > 1) {
@@ -140,8 +141,8 @@ const V3Materials = (() => {
         body.vy += dy * force;
       }
       const c = Math.cos(shape.a), s = Math.sin(shape.a);
-      const inside = shape.shape === 'circle' ? d <= shape.r + 10 :
-        Math.abs(dx * c + dy * s) <= shape.w / 2 + 10 && Math.abs(-dx * s + dy * c) <= shape.h / 2 + 10;
+      const inside = shape.shape === 'circle' ? d <= shape.r + margin :
+        Math.abs(dx * c + dy * s) <= shape.w / 2 + margin && Math.abs(-dx * s + dy * c) <= shape.h / 2 + margin;
       if (!inside) continue;
       if (material === 'flow' || material === 'conveyor') {
         const along = body.vx * Math.cos(axis) + body.vy * Math.sin(axis);
@@ -156,13 +157,13 @@ const V3Materials = (() => {
         const effort = Math.hypot(dir.x, dir.y);
         world.viscous += dt * (effort > .3 ? 1 : -.5);
         world.viscous = Math.max(0, world.viscous);
-        if (world.viscous < (Math.hypot(world.companion.x - body.x, world.companion.y - body.y) < 44 ? .72 : 1.45)) {
+        if (world.viscous < (Math.hypot(world.companion.x - body.x, world.companion.y - body.y) < (body.half??10)*2+24 ? .72 : 1.45)) {
           damping = Math.max(damping, 6);
           dragged = true;
         }
       }
     }
-    if (!shapes.some(shape => shape.material === 'viscous' && Math.hypot(shape.x - body.x, shape.y - body.y) <= size(shape) + 10)) world.viscous = 0;
+    if (!shapes.some(shape => shape.material === 'viscous' && Math.hypot(shape.x - body.x, shape.y - body.y) <= size(shape) + (body.half??10))) world.viscous = 0;
     return { damping, dragged, transported };
   }
 
