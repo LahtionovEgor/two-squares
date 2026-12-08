@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const W = require('../src/v3-world.js');
 
 const START = {x: 768, y: 768};
-const HALF = 11;
+const HALF = W.HERO_SIDE / 2 + 1;
 const N = W.MACRO / W.CELL;
 const testedSeeds = 128;
 
@@ -64,7 +64,7 @@ for (let seed = 0; seed < testedSeeds; seed++) {
   const warningAt = 2.45 - plan.gatePhase;
   const closingAt = 3.13 - plan.gatePhase;
   assert.ok(plan.gatePeriod >= 4 && plan.gatePeriod <= 7);
-  assert.ok(gates.every(o => W.shape(o, openAt).opening === 44));
+  assert.ok(gates.every(o => W.shape(o, openAt).opening === W.CORRIDOR));
   assert.ok(gates.every(o => W.shape(o, closedAt).opening === 0));
   assert.ok(gates.every(o => W.shape(o, warningAt).warn));
   assert.ok(gates.every(o => Math.abs(W.shape(o, closingAt).vy) > 10));
@@ -86,7 +86,7 @@ for (let seed = 0; seed < testedSeeds; seed++) {
     const geometryOpen = at(.5);
     const geometryClosed = at(4.5);
     const actualWidth = ([upper, lower]) => lower.y - lower.h / 2 - upper.y - upper.h / 2;
-    assert.equal(actualWidth(geometryOpen), 72);
+    assert.equal(actualWidth(geometryOpen), 84);
     assert.equal(actualWidth(geometryClosed), 12);
     assert.ok(at(2.7).every(o => o.warn));
     assert.ok(at(3.75)[0].vy > 0 && at(3.75)[1].vy < 0);

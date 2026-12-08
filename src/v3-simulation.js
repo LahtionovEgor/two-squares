@@ -6,7 +6,9 @@ const V3Simulation = (() => {
   const Physics = typeof module === 'undefined' ? V3Physics : require('./v3-physics');
   const Materials = typeof module === 'undefined' ? V3Materials : require('./v3-materials');
   const Hole = typeof module === 'undefined' ? V3BlackHole : require('./v3-black-hole');
-  const { clamp, lerp, collect, RESTORE, COST, DURATION, SIDE } = Base;
+  const { clamp, lerp, collect, RESTORE, COST, DURATION } = Base;
+  const SIDE = World.HERO_SIDE;
+  const COMPANION_HALF = 12;
   const { CHUNK, names, colors } = World;
   const MAX_CHUNKS = 100;
   const CONTROL_RADIUS = 216;
@@ -81,7 +83,7 @@ const V3Simulation = (() => {
   function isSafe(s, point, avoidPortals = true) {
     const chunks = nearby(s, 45, 45, point);
     if (collision(point, shapes(chunks,s))) return false;
-    return !avoidPortals || !chunks.some(c => c.portal && Math.hypot(point.x - c.portal.x, point.y - c.portal.y) < Hole.HORIZON + 15);
+    return !avoidPortals || !chunks.some(c => c.portal && Math.hypot(point.x - c.portal.x, point.y - c.portal.y) < Hole.HORIZON + SIDE/2 + 5);
   }
 
   function safePosition(s, point, radius = 210) {
@@ -93,7 +95,7 @@ const V3Simulation = (() => {
       for (let i = 0; i < samples; i++) {
         const a = i * Math.PI * 2 / samples;
         const p = {x:point.x + range * Math.cos(a),y:point.y + range * Math.sin(a)};
-        if (collision(p,colliders) || portals.some(c => Math.hypot(p.x-c.x,p.y-c.y) < Hole.HORIZON + 15)) continue;
+        if (collision(p,colliders) || portals.some(c => Math.hypot(p.x-c.x,p.y-c.y) < Hole.HORIZON + SIDE/2 + 5)) continue;
         return p;
       }
     }
@@ -103,13 +105,13 @@ const V3Simulation = (() => {
   function companionPosition(s, preferred) {
     const candidates = [
       preferred,
-      {x:s.x-26,y:s.y}, {x:s.x+26,y:s.y},
-      {x:s.x,y:s.y-26}, {x:s.x,y:s.y+26},
+      {x:s.x-48,y:s.y}, {x:s.x+48,y:s.y},
+      {x:s.x,y:s.y-48}, {x:s.x,y:s.y+48},
     ];
-    const colliders=shapes(nearby(s,52),s);
+    const colliders=shapes(nearby(s,76),s);
     for (const p of candidates) {
       if (Number.isFinite(p?.x) && Number.isFinite(p?.y) &&
-          Math.hypot(p.x-s.x,p.y-s.y)<90 && !collision(p,colliders,6)) return {x:p.x,y:p.y};
+          Math.hypot(p.x-s.x,p.y-s.y)<90 && !collision(p,colliders,COMPANION_HALF)) return {x:p.x,y:p.y};
     }
     return {x:s.x,y:s.y};
   }
@@ -183,14 +185,14 @@ const V3Simulation = (() => {
     const axis = (Math.floor(s.x / CHUNK) + .5) * CHUNK;
     const mirror = World.area(s.x,s.y,s.seed) === 5 && Math.abs(s.x - axis) < 48;
     const goal = {
-      x: mirror ? 2 * axis - s.x : s.x - (velocity > 10 ? s.vx / velocity * 30 : 27),
-      y: mirror ? s.y : s.y - (velocity > 10 ? s.vy / velocity * 30 : 0),
+      x: mirror ? 2 * axis - s.x : s.x - (velocity > 10 ? s.vx / velocity * 52 : 48),
+      y: mirror ? s.y : s.y - (velocity > 10 ? s.vy / velocity * 52 : 0),
     };
     const t = 1 - Math.exp(-dt * 5);
     const p = {x:lerp(s.companion.x,goal.x,t),y:lerp(s.companion.y,goal.y,t)};
-    if (!collision(p,colliders,6)) s.companion = p;
-    else if (!collision({x:p.x,y:s.companion.y},colliders,6)) s.companion.x = p.x;
-    else if (!collision({x:s.companion.x,y:p.y},colliders,6)) s.companion.y = p.y;
+    if (!collision(p,colliders,COMPANION_HALF)) s.companion = p;
+    else if (!collision({x:p.x,y:s.companion.y},colliders,COMPANION_HALF)) s.companion.x = p.x;
+    else if (!collision({x:s.companion.x,y:p.y},colliders,COMPANION_HALF)) s.companion.y = p.y;
     else if (Math.hypot(s.companion.x-s.x,s.companion.y-s.y) > 85) s.companion = {x:s.x,y:s.y};
     return mirror;
   }
@@ -208,7 +210,7 @@ const V3Simulation = (() => {
 
   function energy(s, chunks, colliders, portals, dt, mirror) {
     let count = 0, boosted = false;
-    const radius = s.kind === 'black' ? 70 : 50;
+    const radius = s.kind === 'black' ? 80 : 60;
     const register = event => {
       if (event) count++;
       if (event === 'boost') boosted = true;
@@ -250,8 +252,8 @@ const V3Simulation = (() => {
           d.x = x;
           d.y = y;
         }
-        if (Math.hypot(s.x - d.x,s.y - d.y) < 13 ||
-          (mirror && c.z === 5 && Math.hypot(s.companion.x - d.x,s.companion.y - d.y) < 10)) register(collect(s,c,d));
+        if (Math.hypot(s.x - d.x,s.y - d.y) < SIDE/2+3 ||
+          (mirror && c.z === 5 && Math.hypot(s.companion.x - d.x,s.companion.y - d.y) < COMPANION_HALF+4)) register(collect(s,c,d));
       }
     }
     // A broken plate leaves three stable drops. The object's bit mask survives eviction.
@@ -262,7 +264,7 @@ const V3Simulation = (() => {
         const plate = shape(original,s.time,s);
         for (let i=0;i<3;i++) {
           const x = plate.x + (i - 1) * 13, y = plate.y + 5;
-          if (!(entry.drops & (1 << i)) && Math.hypot(s.x - x,s.y - y) < 16) {
+          if (!(entry.drops & (1 << i)) && Math.hypot(s.x - x,s.y - y) < SIDE/2+6) {
             entry.drops |= 1 << i;
             register(takeEnergy(s));
           }

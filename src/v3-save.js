@@ -3,7 +3,7 @@
 const V3Save = (() => {
   const KEY = 'two-squares-infinity-v3';
   const SCHEMA_VERSION = 3;
-  const WORLD_GEN_VERSION = 3;
+  const WORLD_GEN_VERSION = 4;
   const GALLERY_GEN_VERSION = 21;
   const sources = [
     [KEY, 3], ['two-squares-infinity-v21', 21], ['two-squares-infinity-v2', 2], ['two-squares-mvp-v1', 1],

@@ -6,7 +6,9 @@ const V3World = (() => {
   const CELL = 64;
   const COUNT = MACRO / CELL;
   const HALF = COUNT / 2;
-  const WALL = 20;
+  const WALL = 16;
+  const HERO_SIDE = 40;
+  const CORRIDOR = CELL - WALL;
   const START = {x: 768, y: 768};
   const names = [
     'Белое', 'Чёрное тревожное', 'Круги', 'Векторы', 'Решётка', 'Отражение',
@@ -67,6 +69,7 @@ const V3World = (() => {
     if (mx === 0 && my === 1) return 8;
     if (mx === -1 && my === 0) return 1;
     if (mx === 0 && my === -1) return 6;
+    if (Math.abs(mx) === 1 && Math.abs(my) === 1) return my < 0 ? (mx < 0 ? 2 : 3) : (mx < 0 ? 5 : 7);
     return mod(mx * 5 + my * 7 + hash(mx, my, worldSeed, 3) % 17, names.length);
   }
 
@@ -133,8 +136,8 @@ const V3World = (() => {
     }
     for (const edge of [mx, mx + 1]) {
       const z = materialZone(edge - 1, my, edge, my);
-      const first = (connector(edge, my, worldSeed) + .5) * CELL - 22;
-      const last = first + 44;
+      const first = (connector(edge, my, worldSeed) + .5) * CELL - CORRIDOR / 2;
+      const last = first + CORRIDOR;
       objects.push(makeObject(`edge:x:${edge},${my}:north`, z, edge * MACRO,
         oy + (first - WALL) / 2, WALL, first + WALL));
       objects.push(makeObject(`edge:x:${edge},${my}:south`, z, edge * MACRO,
@@ -304,19 +307,19 @@ const V3World = (() => {
   }
   function gridPose(t, period) {
     t = mod(t, period);
-    if (t < 2.96) return {opening: 44, warn: t >= 2.2};
-    if (t < 3.36) return {opening: 44 * (1 - smooth((t - 2.96) / .4)), warn: true};
+    if (t < 2.96) return {opening: CORRIDOR, warn: t >= 2.2};
+    if (t < 3.36) return {opening: CORRIDOR * (1 - smooth((t - 2.96) / .4)), warn: true};
     if (t < period - .55) return {opening: 0, warn: false};
-    return {opening: 44 * smooth((t - period + .55) / .55), warn: false};
+    return {opening: CORRIDOR * smooth((t - period + .55) / .55), warn: false};
   }
 
   function fracturePose(t, period) {
     t = mod(t, period);
-    if (t < 3.24) return {opening: 72, warn: t >= 2.46};
-    if (t < 4.22) return {opening: 72 - 60 * smooth((t - 3.24) / .98), warn: true};
+    if (t < 3.24) return {opening: 84, warn: t >= 2.46};
+    if (t < 4.22) return {opening: 84 - 60 * smooth((t - 3.24) / .98), warn: true};
     if (t < 5.24) return {opening: 12, warn: false};
-    if (t < 6.42) return {opening: 12 + 60 * smooth((t - 5.24) / 1.18), warn: false};
-    return {opening: 72, warn: false};
+    if (t < 6.42) return {opening: 12 + 72 * smooth((t - 5.24) / 1.18), warn: false};
+    return {opening: 84, warn: false};
   }
 
   function indexPlan(plan) {
@@ -376,7 +379,7 @@ const V3World = (() => {
     const x = (cx + .5) * CHUNK;
     const y = (cy + .5) * CHUNK;
     const random = rng(hash(cx, cy, worldSeed, 99));
-    const a = Math.floor(random() * 8) * Math.PI / 4;
+    const a = z===5 ? 0 : Math.floor(random() * 16) * Math.PI / 8;
     const c = Math.cos(a);
     const s = Math.sin(a);
     const prefix = `object:${cx},${cy}:`;
@@ -390,6 +393,15 @@ const V3World = (() => {
       if (Math.hypot(px - START.x, py - START.y) < 148 + Math.hypot(w, h) / 2) return;
       const link = [5, 14].includes(z) ? `link:${cx},${cy}` : undefined;
       const circle = circular.has(material) || z === 2;
+       const radius = Math.hypot(w,h)/2;
+       if (Math.abs(px-x)+radius>181 || Math.abs(py-y)+radius>181) return;
+       for(let pyc=cy-1;pyc<=cy+1;pyc++) for(let pxc=cx-1;pxc<=cx+1;pxc++) {
+         if(pxc===cx&&pyc===cy) continue;
+         const nominal=macroType(Math.floor(pxc/4),Math.floor(pyc/4),worldSeed);
+         if(nominal===4||nominal===8) continue;
+         const p=portalAt(pxc,pyc,area((pxc+.5)*CHUNK,(pyc+.5)*CHUNK,worldSeed),worldSeed);
+         if(p && Math.hypot(px-p.x,py-p.y)<220+radius+(extra.orbit?.rad||0)) return;
+       }
       objects.push(makeObject(prefix + index, z, px, py, w, h, {
         material, kind: material, a: angle, axis: a, phase: random() * Math.PI * 2,
         shape: circle ? 'circle' : 'box', solid: !sensor.has(material),
@@ -402,10 +414,10 @@ const V3World = (() => {
     }
 
     if (z === 2) {
-      for (let index = 0; index < 4; index++) {
-        const angle = a + index * Math.PI * 2 / 3;
-        const rad = index === 0 ? 0 : 55 + family * 14 + (index % 2) * 23;
-        add(index, 'reflector', 0, 0, index ? 32 : 46, index ? 32 : 46, {
+      for (let index = 0; index < 6; index++) {
+        const angle = a + index * Math.PI * 2 / 5;
+        const rad = index === 0 ? 0 : 58 + family * 11 + (index % 2) * 30;
+        add(index, 'reflector', 0, 0, index ? 26 + index%2*12 : 54, index ? 26 + index%2*12 : 54, {
           orbit: {rad, angle, speed: (index % 2 ? 1 : -1) * (.44 + family * .12)},
         });
       }
@@ -422,20 +434,42 @@ const V3World = (() => {
       return objects;
     }
 
-    const formations = [
-      [[-89, -34], [-22, 39], [40, -36], [94, 37], [0, -93]],
-      [[-86, 45], [-44, -62], [49, 64], [96, -46], [0, -111]],
-      [[-94, 0], [-32, 63], [30, -58], [91, 0], [0, 108]],
-    ];
-    list.forEach((material, index) => {
-      const [u, v] = formations[family % 3][index];
-      const width = material === 'rotor' ? 91 + family * 13 : 25 + random() * 30;
-      const height = material === 'rotor' ? 13 : 30 + random() * 60;
-      const length = material === 'slick' || material === 'conveyor' ? 83 + family * 12 : width;
-      if (z === 5 && material === 'phase') {
-        add(index, material, 0, 0, 89, 15, {kind: 'mirrorGate', x, y: y + (family - 1) * 55, a: 0});
-      } else {
-        add(index, material, u, v, length, height);
+    // Art direction is independent from material: zone-specific spatial grammar.
+    // Slots: [u,v,width,height,material,quarter-turn].
+    const layouts = {
+      0:[[-96,-54,23,105,'movable',0],[62,-80,70,19,'rigid',1],[94,56,22,82,'movable',0],[-46,88,45,19,'movable',1]],
+      1:[[-95,-50,28,101,'hazard',0],[80,-65,22,87,'hazard',1],[-45,85,79,20,'rigid',1],[100,74,24,44,'hazard',0]],
+      3:[[-90,-65,105,24,'flow',0],[0,30,118,30,'booster',0],[91,-60,92,24,'flow',0]],
+      5:[[-82,-43,27,84,'mirror',0],[82,-43,27,84,'mirror',0],[0,52,15,86,'phase',0]],
+      6:[[-85,-65,54,54,'gravity',0],[78,-37,38,38,'gravity',0],[-12,91,67,67,'gravity',0]],
+      7:[[-90,-73,42,42,'elastic',0],[64,-72,62,62,'elastic',0],[-63,57,51,51,'elastic',0],[77,62,41,41,'elastic',0],[0,0,27,27,'resonant',0]],
+      9:[[-108,0,47,63,'booster',0],[-14,0,70,77,'catapult',0],[91,0,48,63,'booster',0]],
+      10:[[-81,-52,19,114,'reflector',0],[72,-37,19,101,'reflector',1],[-13,97,112,18,'reflector',0]],
+      11:[[-71,-60,88,77,'fragile',0],[79,57,88,65,'fragile',1],[80,-75,34,41,'movable',0]],
+      12:[[-80,-55,76,45,'spring',0],[75,46,74,47,'spring',1],[-65,87,56,56,'elastic',0]],
+      13:[[-83,-58,54,54,'magnetic',0],[79,61,65,65,'magnetic',0],[-69,92,33,33,'elastic',0]],
+      14:[[-112,-45,22,55,'linked',0],[-52,-15,22,55,'linked',0],[8,15,22,55,'linked',0],[68,45,22,55,'linked',0],[112,96,44,34,'booster',0]],
+      15:[[-79,-64,118,16,'rotor',0],[70,48,116,16,'rotor',1],[-63,94,83,14,'rotor',0]],
+      16:[[-65,-17,172,32,'slick',1],[-65,92,32,32,'brake',0],[65,0,178,38,'slick',1]],
+      17:[[-78,-42,118,100,'viscous',0],[69,68,93,76,'viscous',1],[84,-68,34,54,'movable',0]],
+      19:[[-76,-68,53,53,'resonant',0],[69,43,60,60,'resonant',0],[-61,95,34,34,'elastic',0]],
+      20:[[-62,-20,165,33,'conveyor',0],[65,17,165,32,'conveyor',1],[108,82,43,35,'booster',0]],
+      21:[[-92,-70,38,68,'phase',0],[0,-60,38,76,'phase',0],[94,-66,38,68,'phase',0],[-50,78,79,23,'phase',1],[75,78,64,23,'phase',1]],
+      22:[[-72,-63,75,75,'transform',0],[70,63,88,60,'transform',1],[72,-77,28,48,'movable',0]],
+    };
+    const mixes = [[[-90,-55], [72,-60], [0,90], [90,75]], [[-100,0],[0,-98],[85,65],[-65,86]], [[-85,-85],[85,0],[-5,85],[90,-82]]];
+    const slots = z===23 ? list.map((m,i)=>[...mixes[family%3][i],m==='rotor'?105:50,m==='rotor'?15:55,m,i%2]) : layouts[z];
+    const variant=family%3;
+    (slots||[]).forEach(([u,v,w,h,material,turn],index)=>{
+      if(variant===1){ u*=.89; v*=1.13; }
+      if(variant===2){ u*=1.10; v*=-.88; }
+      if(z===5){
+        const m=material==='phase';
+        const px=m?0:u, py=m?52:v;
+        add(index,material,px,py,w,h,{x:x+px,y:y+py,a:m?0:(index===0?-1:1)*(.35+variant*.22),axis:0,...(m?{kind:'mirrorGate'}:{})});
+      }else{
+        const size=.92+variant*.08;
+        add(index,material,u,v,w*size,h*size,{a:a+(turn||0)*Math.PI/2,axis:a+(z===20&&index===1?Math.PI:0)});
       }
     });
     return objects;
@@ -540,7 +574,7 @@ const V3World = (() => {
         warn: cycle < .6, harm};
     }
     if (object.z === 7 && object.material === 'elastic') {
-      return {r: object.r * (.9 + .32 * Math.sin(q * 1.8))};
+      return {r: object.r * (.9 + .32 * Math.sin(t * 1.35 + object.family * .55 + object.linkOrder*.18))};
     }
     if (object.material === 'phase') {
       const cycle = mod(q, 5.4);
@@ -579,7 +613,7 @@ const V3World = (() => {
     };
   }
 
-  return {CHUNK, MACRO, CELL, WALL, names, colors, area, background, chunk, shape, macroType, connector, gridPlan, fracturePlan};
+  return {CHUNK, MACRO, CELL, WALL, HERO_SIDE, CORRIDOR, names, colors, area, background, chunk, shape, macroType, connector, gridPlan, fracturePlan};
 })();
 
 if (typeof module !== 'undefined') module.exports = V3World;

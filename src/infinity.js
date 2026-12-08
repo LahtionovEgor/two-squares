@@ -232,6 +232,10 @@
    return output;
   };
   const visible=(x,y,r=8)=>x+r>=left&&x-r<=left+w/zoom&&y+r>=top&&y-r<=top+h/zoom;
+  for(const c of chunks){
+   if(c.z===4){const x=c.cx*I.CHUNK,y=c.cy*I.CHUNK;for(let i=0;i<=I.CHUNK;i+=64){line(x+i,y,x+i,y+I.CHUNK,'rgba(80,75,68,.22)');line(x,y+i,x+I.CHUNK,y+i,'rgba(80,75,68,.22)');}}
+   if(c.z===5){const x=(c.cx+.5)*I.CHUNK,y=c.cy*I.CHUNK;line(x,y,x,y+I.CHUNK,'rgba(80,75,68,.30)');}
+  }
   for(const body of I.shapes(chunks,s)){
    if(!I.within(body,view,w/(2*zoom)+12,h/(2*zoom)+12))continue;
    const projected=warped(body);
@@ -262,7 +266,7 @@
     rect(trail[i].x,trail[i].y,I.SIDE,I.SIDE,0,s.kind==='red'?red:ink);
    }
    ctx.globalAlpha=1;
-   if(s.boost>0||flash>0)disk(s.x,s.y,27+3*Math.sin(s.time*9),null,red,1.3);
+   if(s.boost>0||flash>0)disk(s.x,s.y,I.SIDE*.95+3*Math.sin(s.time*9),null,red,1.3);
   }
   const bg=I.background(s.x,s.y,s.seed),contrast=bg[0]<100?light:ink;
   const hero=pose||s,scale=pose?.scale??1;
@@ -270,8 +274,8 @@
   const companionX=pose?hero.x+(companion.x-s.x)*scale*.55:s.companion.x;
   const companionY=pose?hero.y+(companion.y-s.y)*scale*.55:s.companion.y;
   ctx.globalAlpha=pose?.alpha??1;
-  rect(hero.x,hero.y,I.SIDE*scale,I.SIDE*scale,pose?.rotation??Math.atan2(s.vy,s.vx)*.035,s.kind==='black'?ink:red,contrast);
-  rect(companionX,companionY,12*scale,12*scale,pose?.rotation??0,s.kind==='red'?ink:red,contrast);
+  rect(hero.x,hero.y,I.SIDE*scale,I.SIDE*scale,pose?.rotation??0,s.kind==='black'?ink:red,contrast);
+  rect(companionX,companionY,24*scale,24*scale,pose?.rotation??0,s.kind==='red'?ink:red,contrast);
   ctx.restore();
  }
  function drawMenu(){
