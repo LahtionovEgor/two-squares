@@ -15,7 +15,9 @@ const V3Art = (() => {
  const ids=Object.keys(modes),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),mod=(n,m)=>(n%m+m)%m;
  const finite=(v,d)=>Number.isFinite(v)?v:d;
  function seed(id,n){let s=(n*2654435761+ids.indexOf(id)*1013904223)>>>0;return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};}
+ const pieceCache=new Map();
  function pieces(id,level){
+  const key=id+':'+level;if(pieceCache.has(key))return pieceCache.get(key);
   const r=seed(id,level), count=id==='light'?6:8, a=[];
   for(let i=0;i<count;i++){
    const k=i/(count-1), angle=r()*TAU, colors=id==='darkness'?['#282624','#36332F','#4B4540','#1C1B1A']:id==='light'?[GREEN,'#639C65','#36834B','#A4BDA0']:id==='fugue'?[RED,BLUE,INK]:[RED,INK,BLUE,YELLOW];
@@ -26,9 +28,9 @@ const V3Art = (() => {
    if(id==='light'){x=160+Math.sin(i*.8)*18;y=55+k*290;}
    if(id==='fugue'){x=40+(i%3)*120;y=60+k*280;}
    if(id==='broadway'&&a.length&&a[a.length-1].x===x&&a[a.length-1].y===y)x=x===280?220:x+60;
-   a.push({x,y,w:25+r()*80,h:9+r()*48,angle,color:colors[i%colors.length],kind:i%3===0?'circle':i%3===1?'rect':'triangle',lane:i%3});
+   a.push({x,y,w:25+r()*80,h:9+r()*48,angle:id==='architectonics'?Math.round(angle/(TAU/8))*(TAU/8):angle,color:colors[i%colors.length],kind:i%3===0?'circle':i%3===1?'rect':'triangle',lane:i%3});
   }
-  return a;
+  const result=Object.freeze(a.map(Object.freeze));pieceCache.set(key,result);if(pieceCache.size>64)pieceCache.delete(pieceCache.keys().next().value);return result;
  }
  function create(id,saved={}){
   const level=clamp(Math.floor(finite(saved.level,1)),1,1000000000),count=pieces(id,level).length;
