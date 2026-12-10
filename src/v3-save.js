@@ -8,7 +8,7 @@ const V3Save = (() => {
   const sources = [
     [KEY, 3], ['two-squares-infinity-v21', 21], ['two-squares-infinity-v2', 2], ['two-squares-mvp-v1', 1],
   ];
-  const modeNames = ['speed', 'proun'];
+  const modeNames = ['speed', 'proun', ...['gravity','orbits','architectonics','broadway','darkness','fracture','light','fugue']];
   const maxCoordinate = 1e9;
   const maskLimit = 4096;
   const maskLifetime = 600;

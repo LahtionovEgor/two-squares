@@ -40,13 +40,13 @@
  function syncUI(){
   $('menu').hidden=screen!=='menu';$('hud').hidden=screen!=='game';$('pause').hidden=screen!=='game'||!paused||help;$('help').hidden=screen!=='game'||!help;for(const id of ['settings','stats','gallery'])$(id).hidden=overlay!==id;$('pause').hidden=screen!=='game'||!paused||help||!!overlay;$('play').textContent=s.total||s.distance||mode!=='world'?'Продолжить':'Начать';for(const id of ['music','haptic','effects'])$(id).textContent=({music:'Атмосфера',haptic:'Вибрация',effects:'Эффекты'})[id]+': '+(s[id]?'вкл':'выкл');
   $('returnWorld').hidden=mode==='world';$('sound').textContent='Звук: '+(s.sound?'вкл':'выкл');$('chooseRed').setAttribute('aria-pressed',String(s.kind==='red'));$('chooseBlack').setAttribute('aria-pressed',String(s.kind==='black'));
-  $('helpText').textContent=mode==='speed'?'Свайп влево или вправо — смена полосы. Свайп вверх, касание своей полосы или пробел — прыжок. Фиолетовый знак даёт длинный прыжок.':mode==='proun'?'Коснись цели, выбери дугу и нажми «ПУСК». Перелети стену и приземлись рядом с деталями. Собери три фигуры, чтобы открыть новую композицию.':'Веди пальцем в нужном направлении или используй WASD / стрелки. Синие частицы притягиваются вблизи квадрата. Каждые 10 энергий автоматически ускоряют движение на 3 секунды. Чёрные дыры ведут в другие игры. Вернуться можно через паузу.';
+  $('helpText').textContent=V3Art.modes[mode]?.help||(mode==='speed'?'Свайп влево или вправо — смена полосы. Свайп вверх, касание своей полосы или пробел — прыжок. Фиолетовый знак даёт длинный прыжок.':mode==='proun'?'Коснись цели, выбери дугу и нажми «ПУСК». Перелети стену и приземлись рядом с деталями. Собери три фигуры, чтобы открыть новую композицию.':'Веди пальцем в нужном направлении или используй WASD / стрелки. Синие частицы притягиваются вблизи квадрата. Каждые 10 энергий автоматически ускоряют движение на 3 секунды. Чёрные дыры ведут в другие игры. Вернуться можно через паузу.');
   updateHUD();
   if(inTG)safe(()=>screen==='menu'?tg.BackButton.hide():tg.BackButton.show());
  }
  function updateHUD(){
-  const energy=mode==='world';$('energyDots').hidden=!energy;$('metric').textContent=energy?'ЭНЕРГИЯ':mode==='speed'?'СКОРОСТЬ · '+InfinityPortals.speed.level(ps):'ПРОУН · '+ps.level;
-  $('value').textContent=energy?String(s.total):mode==='speed'?ps.score+' / '+s.record.speed:ps.completed+' / '+s.record.proun;
+  const energy=mode==='world';$('energyDots').hidden=!energy;$('metric').textContent=energy?'ЭНЕРГИЯ':mode==='speed'?'СКОРОСТЬ · '+InfinityPortals.speed.level(ps):mode==='proun'?'ПРОУН · '+ps.level:V3Art.modes[mode].name+' · '+ps.level;
+  $('value').textContent=energy?String(s.total):mode==='speed'?ps.score+' / '+s.record.speed:mode==='proun'?ps.completed+' / '+s.record.proun:ps.index+' / '+V3Art.pieces(mode,ps.level).length;
   for(let i=0;i<10;i++)$('energyDots').children[i].classList.toggle('filled',i<s.energy);
   $('energyCard').classList.toggle('boost',energy&&s.boost>0);
   $('boostTrack').hidden=!energy||s.boost<=0;
@@ -194,11 +194,12 @@
    const p=InfinityPortals[mode],before=mode==='speed'?ps.score:ps.completed,oldLevel=p.level(ps),hits=ps.hits||0;
    p.update(ps,dt);
    const score=mode==='speed'?ps.score:ps.completed;
-   s.record[mode]=Math.max(s.record[mode],score);
+   if(!V3Art.modes[mode])s.record[mode]=Math.max(s.record[mode],score);
    if(score>before){
     tone(700);
     if(p.level(ps)>oldLevel){
      feel('success');
+     if(V3Art.modes[mode]){modeStates[mode]=ps;save();}
      if(mode==='proun'){
       if(!s.gallery.includes(oldLevel))s.gallery.push(oldLevel);
       if(s.gallery.length>200)s.gallery.shift();
@@ -285,6 +286,7 @@
   rect(cx+scale*.46,cy+Math.cos(t*1.2)*12,scale,scale,.17-t*.07,red);
  }
  function drawPortalMode(){
+  if(V3Art.modes[mode]){InfinityPortals[mode].draw(ps,ctx,view());return;}
   ctx.fillStyle=paper;ctx.fillRect(0,0,w,h);const t=clock;
   for(let i=-1;i<w/56+1;i++){const x=i*56+(mode==='speed'?0:Math.sin(t*.25)*14);line(x,0,x+(mode==='proun'?h*.16:0),h,'#D6CDBD');}
   for(let y=(mode==='speed'?t*70:Math.sin(t*.2)*15)%45-45;y<h;y+=45)line(0,y,w,y,'#D6CDBD');
@@ -351,7 +353,15 @@
  window.addEventListener('keydown',e=>{if(e.code==='Escape'&&overlay){overlay='';syncUI();return;}if(e.code==='Escape'&&screen==='game'){e.preventDefault();paused?($('resume').click()):pauseGame();return;}if(screen!=='game'||paused||travel||e.target?.tagName==='BUTTON'||!keyMap[e.code])return;e.preventDefault();if(mode==='world'){if(e.code!=='Space')keys.add(e.code);}else if(!e.repeat)portalInput(keyMap[e.code]);});
  window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',resetInput);
  $('play').onclick=()=>{tone(440);showGame();};$('chooseRed').onclick=()=>{if(mode==='world')s.kind='red';save();syncUI();};$('chooseBlack').onclick=()=>{if(mode==='world')s.kind='black';save();syncUI();};
- $('sound').onclick=()=>{s.sound=!s.sound;save();syncUI();if(s.sound)tone();};for(const id of ['music','haptic','effects'])$(id).onclick=()=>{s[id]=!s[id];save();syncUI();};$('settingsOpen').onclick=()=>{overlay='settings';syncUI();};$('settingsBack').onclick=()=>{overlay='';syncUI();};$('statsOpen').onclick=()=>{overlay='stats';$('statsText').textContent=['Области: '+s.visited.size+'/'+I.names.length,'Энергия: '+s.total,'Расстояние: '+Math.round(s.distance),'Время: '+Math.floor(s.time/60)+' мин','Скорость: '+(Math.floor(s.record.speed/14)+1)+' ур.','Проуны: '+s.record.proun].join(String.fromCharCode(10));syncUI();};$('statsBack').onclick=()=>{overlay='';syncUI();};function gallery(){const c=$('galleryCanvas'),g=c.getContext('2d');g.fillStyle=paper;g.fillRect(0,0,c.width,c.height);const n=s.gallery[galleryIndex];$('galleryLabel').textContent=n?'Композиция '+n+' · '+(galleryIndex+1)+'/'+s.gallery.length:'Пока нет собранных композиций';if(n)InfinityPortals.proun.gallery(n,g,c.width,c.height);$('galleryPrev').disabled=galleryIndex===0;$('galleryNext').disabled=galleryIndex>=s.gallery.length-1;}$('galleryOpen').onclick=()=>{overlay='gallery';galleryIndex=Math.max(0,s.gallery.length-1);syncUI();gallery();};$('galleryPrev').onclick=()=>{galleryIndex=Math.max(0,galleryIndex-1);gallery();};$('galleryNext').onclick=()=>{galleryIndex=Math.min(s.gallery.length-1,galleryIndex+1);gallery();};$('galleryBack').onclick=()=>{overlay='stats';syncUI();};$('pauseBtn').onclick=pauseGame;$('resume').onclick=()=>{paused=false;help=false;accumulator=0;resetInput();releaseFocus();syncUI();};$('returnWorld').onclick=returnToWorld;$('toMenu').onclick=menu;$('how').onclick=()=>{help=true;syncUI();};$('helpBack').onclick=()=>{help=false;syncUI();};
+ $('sound').onclick=()=>{s.sound=!s.sound;save();syncUI();if(s.sound)tone();};for(const id of ['music','haptic','effects'])$(id).onclick=()=>{s[id]=!s[id];save();syncUI();};$('settingsOpen').onclick=()=>{overlay='settings';syncUI();};$('settingsBack').onclick=()=>{overlay='';syncUI();};$('statsOpen').onclick=()=>{overlay='stats';$('statsText').textContent=['Области: '+s.visited.size+'/'+I.names.length,'Энергия: '+s.total,'Расстояние: '+Math.round(s.distance),'Время: '+Math.floor(s.time/60)+' мин','Скорость: '+(Math.floor(s.record.speed/14)+1)+' ур.','Проуны: '+s.record.proun].join(String.fromCharCode(10));syncUI();};$('statsBack').onclick=()=>{overlay='';syncUI();};function galleryItems(){
+  const items=s.gallery.map(n=>({mode:'proun',level:n}));
+  for(const id of V3Art.ids){
+   const state=mode===id?ps:modeStates[id],completed=Math.max(0,Math.floor(state?.completed||0));
+   if(completed>25&&V3Art.artworks[id])items.push({mode:id,level:1});
+   for(let n=Math.max(1,completed-24);n<=completed;n++)items.push({mode:id,level:n});
+  }return items;
+ }
+ function gallery(){const c=$('galleryCanvas'),g=c.getContext('2d'),items=galleryItems();g.fillStyle=paper;g.fillRect(0,0,c.width,c.height);galleryIndex=Math.max(0,Math.min(galleryIndex,items.length-1));const entry=items[galleryIndex];$('galleryLabel').textContent=entry?(entry.mode==='proun'?'Композиция '+entry.level:V3Art.label(entry.mode,entry.level))+' · '+(galleryIndex+1)+'/'+items.length:'Пока нет собранных композиций';if(entry)InfinityPortals[entry.mode].gallery(entry.level,g,c.width,c.height);const source=entry&&V3Art.source(entry.mode,entry.level);const link=$('gallerySource');if(link){link.hidden=!source;if(source)link.href=source;else link.href='#';}$('galleryPrev').disabled=galleryIndex===0;$('galleryNext').disabled=galleryIndex>=items.length-1;}$('galleryOpen').onclick=()=>{overlay='gallery';galleryIndex=Math.max(0,galleryItems().length-1);syncUI();gallery();};$('galleryPrev').onclick=()=>{galleryIndex=Math.max(0,galleryIndex-1);gallery();};$('galleryNext').onclick=()=>{galleryIndex=Math.min(galleryItems().length-1,galleryIndex+1);gallery();};V3Art.setImageReady(()=>{if(overlay==='gallery')gallery();});$('galleryBack').onclick=()=>{overlay='stats';syncUI();};$('pauseBtn').onclick=pauseGame;$('resume').onclick=()=>{paused=false;help=false;accumulator=0;resetInput();releaseFocus();syncUI();};$('returnWorld').onclick=returnToWorld;$('toMenu').onclick=menu;$('how').onclick=()=>{help=true;syncUI();};$('helpBack').onclick=()=>{help=false;syncUI();};
  $('exit').onclick=()=>{save();if(inTG)safe(()=>tg.close());else menu();};
  function activity(on){
   active=on;accumulator=0;
