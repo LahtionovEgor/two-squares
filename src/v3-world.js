@@ -371,7 +371,9 @@ const V3World = (() => {
     const valid = portalRegions.has(z) && mod(cx, 4) === 2 && mod(cy, 4) === 2 &&
       hash(cx, cy, worldSeed, 95) % 4 !== 0;
     if (!nearest && !valid) return null;
-    const mode = nearest || (z === 1 || z === 16 || z === 19 ? 'speed' : 'proun');
+    const art = ['gravity','orbits','architectonics','broadway','darkness','fracture','light','fugue'];
+    const selector = hash(cx, cy, worldSeed, 97) % 12;
+    const mode = nearest || (selector < 8 ? art[selector] : (z === 1 || z === 16 || z === 19 ? 'speed' : 'proun'));
     return {id: `portal:${cx},${cy}`, x: (cx + .5) * CHUNK, y: (cy + .5) * CHUNK, mode};
   }
 
