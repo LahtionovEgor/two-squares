@@ -34,3 +34,20 @@ const reachable=new Set();
 for(let x=-42;x<=42;x+=4)for(let y=-42;y<=42;y+=4){const p=World.chunk(x,y).portal;if(p)reachable.add(p.mode);}
 for(const id of ids)assert(reachable.has(id),id+' has no sampled portal');
 console.log('Eight art modes: deterministic compositions, progression, save/restore, original and new portal locations passed');
+
+assert.equal(Object.keys(Art.artworks).length,6);
+assert.equal(Art.source('darkness',1),null);
+assert.equal(Art.source('fugue',1),null);
+assert(Art.label('gravity',1).includes('интерпретация')); // no Image in Node
+// Draw every game state using the same Canvas API contract, including reveal and gallery.
+const calls=[];
+const ctx=new Proxy({globalAlpha:1},{get(t,k){return k in t?t[k]:(...args)=>calls.push([k,...args]);}});
+for(const id of ids){
+ const s=Art.create(id);
+ Art.draw(id,s,ctx,view);
+ s.index=Art.pieces(id,1).length;s.reveal=1;
+ Art.draw(id,s,ctx,view);
+ Art.composition(id,2,ctx,300,180);
+}
+assert(calls.some(c=>c[0]==='fillRect'));
+console.log('Canvas fallback, final reveal and source attribution passed');

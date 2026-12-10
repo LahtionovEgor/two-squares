@@ -96,7 +96,7 @@ const V3Art = (() => {
  }
  function create(id,saved={}){
   const level=clamp(Math.floor(finite(saved.level,1)),1,1000000000),count=pieces(id,level).length;
-  return {level,completed:clamp(Math.floor(finite(saved.completed,0)),0,level-1),index:clamp(Math.floor(finite(saved.index,0)),0,count),x:clamp(finite(saved.x,160),12,W-12),y:clamp(finite(saved.y,200),12,H-12),vx:clamp(finite(saved.vx,0),-420,420),vy:clamp(finite(saved.vy,0),-420,420),t:clamp(finite(saved.t,0),0,1000000),angle:mod(finite(saved.angle,0),TAU),rotation:saved.rotation===-1?-1:1,turn:mod(Math.floor(finite(saved.turn,0)),8),lane:clamp(Math.floor(finite(saved.lane,1)),0,2),pulse:clamp(finite(saved.pulse,0),0,1.3),reveal:clamp(finite(saved.reveal,0),0,2.4),hits:clamp(Math.floor(finite(saved.hits,0)),0,1000000000),tx:clamp(finite(saved.tx,160),12,W-12),ty:clamp(finite(saved.ty,200),12,H-12)};
+  return {level,completed:clamp(Math.floor(finite(saved.completed,0)),0,level-1),index:clamp(Math.floor(finite(saved.index,0)),0,count),x:clamp(finite(saved.x,id==='fracture'?70:160),12,W-12),y:clamp(finite(saved.y,200),12,H-12),vx:clamp(finite(saved.vx,0),-420,420),vy:clamp(finite(saved.vy,0),-420,420),t:clamp(finite(saved.t,0),0,1000000),angle:mod(finite(saved.angle,0),TAU),rotation:saved.rotation===-1?-1:1,turn:mod(Math.floor(finite(saved.turn,0)),8),lane:clamp(Math.floor(finite(saved.lane,1)),0,2),pulse:clamp(finite(saved.pulse,0),0,1.3),reveal:clamp(finite(saved.reveal,0),0,2.4),hits:clamp(Math.floor(finite(saved.hits,0)),0,1000000000),tx:clamp(finite(saved.tx,id==='fracture'?70:160),12,W-12),ty:clamp(finite(saved.ty,200),12,H-12)};
  }
  const near=(s,p,r=20)=>Math.hypot(s.x-p.x,s.y-p.y)<=r;
  function advance(s,id){
@@ -151,6 +151,7 @@ const V3Art = (() => {
    if(g.color===BLUE){vx-=gy/r*f*.7;vy+=gx/r*f*.7;}
    if(g.color===YELLOW&&r<60){vx*=2.6;vy*=2.6;}
   }
+  if(id==='fracture'&&g.color===YELLOW&&Math.hypot(s.x-g.x,s.y-g.y)<70){vx*=2.6;vy*=2.6;}
   const oldX=s.x; s.vx=vx;s.vy=vy;s.x=clamp(s.x+vx*dt,12,W-12);s.y=clamp(s.y+vy*dt,12,H-12);
   if(id==='fracture'){
    const gate=200+Math.sin(s.t*1.35)*105,half=Math.max(29,48-Math.min(s.level,12));
@@ -199,6 +200,7 @@ const V3Art = (() => {
    if(!dark||s.pulse>0){shape(ctx,g,.45);ring(ctx,g.x,g.y,21,dark?'#C9C0AB':BLUE,2);}
    if(dark&&s.pulse>0)ring(ctx,s.x,s.y,(1.3-s.pulse)*155+10,'#777067',1.5);
    if(id==='light')line(ctx,s.x,s.y,s.tx,s.ty,'#85A888',4);
+   if(id==='fracture'&&g.color===YELLOW)ring(ctx,g.x,g.y,32,YELLOW,3);
   }
   if(id!=='architectonics'){ctx.fillStyle=dark?'#EAE3D5':v.kind==='black'?INK:RED;ctx.fillRect(s.x-9,s.y-9,18,18);}
   ctx.restore();
