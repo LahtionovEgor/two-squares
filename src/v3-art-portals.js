@@ -12,6 +12,68 @@ const V3Art = (() => {
   light:{name:'СВЕТ',artist:'Ольга Розанова',help:'Коснись выделенной точки, чтобы направить квадрат. Собирай цвет по пути: движение рисует полосу.'},
   fugue:{name:'ФУГА',artist:'Франтишек Купка',help:'Квадрат скользит по волне. Свайпы вверх и вниз меняют волну, касание ускоряет. Собери выделенные ноты.'}
  };
+ // Public-domain photographic reproductions for level one. Later levels use generated art.
+ const artworks={
+  "gravity": [
+    "Супрематическая композиция. Полёт аэроплана",
+    1915,
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Suprematist_Composition_-_Airplane_Flying_%28Malevich%2C_1915%29.jpg/500px-Suprematist_Composition_-_Airplane_Flying_%28Malevich%2C_1915%29.jpg",
+    "https://commons.wikimedia.org/wiki/File:Suprematist_Composition_-_Airplane_Flying_(Malevich,_1915).jpg"
+  ],
+  "orbits": [
+    "Композиция VIII",
+    1923,
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Wassily_Kandinsky_Composition_VIII.jpg/960px-Wassily_Kandinsky_Composition_VIII.jpg",
+    "https://commons.wikimedia.org/wiki/File:Wassily_Kandinsky_Composition_VIII.jpg"
+  ],
+  "architectonics": [
+    "Архитектоническая живопись",
+    1917,
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6a/Architectonic_Painting_-_Lyubov_Popova.jpg/500px-Architectonic_Painting_-_Lyubov_Popova.jpg",
+    "https://commons.wikimedia.org/wiki/File:Architectonic_Painting_-_Lyubov_Popova.jpg"
+  ],
+  "broadway": [
+    "Бродвей. Буги-вуги",
+    "1942–1943",
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/30/Piet_Mondrian%2C_1942_-_Broadway_Boogie_Woogie.jpg/500px-Piet_Mondrian%2C_1942_-_Broadway_Boogie_Woogie.jpg",
+    "https://commons.wikimedia.org/wiki/File:Piet_Mondrian,_1942_-_Broadway_Boogie_Woogie.jpg"
+  ],
+  "fracture": [
+    "Динамика цвета",
+    1916,
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/62/Alexandra_Exter_Dynamique_des_couleurs_1916.jpg/500px-Alexandra_Exter_Dynamique_des_couleurs_1916.jpg",
+    "https://commons.wikimedia.org/wiki/File:Alexandra_Exter_Dynamique_des_couleurs_1916.jpg"
+  ],
+  "light": [
+    "Зелёная полоса",
+    1917,
+    "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3c/Green_Stripe_%28Rozanova%2C_1917%29.jpg/500px-Green_Stripe_%28Rozanova%2C_1917%29.jpg",
+    "https://commons.wikimedia.org/wiki/File:Green_Stripe_(Rozanova,_1917).jpg"
+  ]
+};
+ const images=new Map();let onImageReady=()=>{};
+ function imageFor(id,level){
+  if(level!==1||!artworks[id]||typeof Image==='undefined')return null;
+  if(!images.has(id)){
+   const img=new Image();img.referrerPolicy='no-referrer';img.decoding='async';
+   images.set(id,img);img.onload=()=>onImageReady();img.onerror=()=>onImageReady();
+   img.src=artworks[id][2];
+  }
+  const img=images.get(id);return img.complete&&img.naturalWidth>0?img:null;
+ }
+ function label(id,level){
+  const a=artworks[id];
+  return a&&imageFor(id,level)?modes[id].artist+' · «'+a[0]+'» · '+a[1]:modes[id].artist+' · интерпретация '+level;
+ }
+ function source(id,level){return level===1&&artworks[id]&&imageFor(id,level)?artworks[id][3]:null;}
+ function historical(id,level,ctx,w,h,count){
+  const img=imageFor(id,level);if(!img)return false;
+  const k=Math.min(w/img.naturalWidth,h/img.naturalHeight),iw=img.naturalWidth*k,ih=img.naturalHeight*k,x=(w-iw)/2,y=(h-ih)/2;
+  const progress=Math.min(1,count/pieces(id,level).length);
+  // Successful gameplay interactions reveal successive bands; the player never drags puzzle tiles.
+  ctx.save();ctx.fillStyle='#F3EEE3';ctx.fillRect(0,0,w,h);
+  ctx.beginPath();ctx.rect(x,y,iw,ih*progress);ctx.clip();ctx.drawImage(img,x,y,iw,ih);ctx.restore();return true;
+ }
  const ids=Object.keys(modes),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),mod=(n,m)=>(n%m+m)%m;
  const finite=(v,d)=>Number.isFinite(v)?v:d;
  function seed(id,n){let s=(n*2654435761+ids.indexOf(id)*1013904223)>>>0;return ()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};}
@@ -104,6 +166,7 @@ const V3Art = (() => {
  function line(ctx,x,y,x2,y2,c,w=1){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x2,y2);ctx.stroke();}
  function ring(ctx,x,y,r,color,w=1){ctx.strokeStyle=color;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.stroke();}
  function composition(id,level,ctx,w,h,count=Infinity){
+  if(historical(id,level,ctx,w,h,count))return;
   ctx.save();ctx.fillStyle=id==='darkness'?'#171513':'#F3EEE3';ctx.fillRect(0,0,w,h);
   const k=Math.min(w/W,h/H);ctx.translate((w-W*k)/2,(h-H*k)/2);ctx.scale(k,k);
   const ps=pieces(id,level).slice(0,count);
@@ -117,9 +180,9 @@ const V3Art = (() => {
   const b=logical(v),ps=pieces(id,s.level),g=ps[s.index],dark=id==='darkness';
   ctx.fillStyle=dark?'#171513':PAPER;ctx.fillRect(0,0,v.w,v.h);
   if(s.reveal>0||!g){
-   const ww=Math.min(v.w-28,(v.bottom-v.top-46)*.8),hh=ww*1.25;
+   const ww=Math.max(1,Math.min(v.w-28,(v.bottom-v.top-54)*.8)),hh=ww*1.25;
    ctx.save();ctx.translate((v.w-ww)/2,v.top+8);composition(id,s.level,ctx,ww,hh);ctx.restore();
-   ctx.fillStyle=dark?'#EAE3D5':INK;ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(modes[id].artist+' · интерпретация '+s.level,v.w/2,v.top+hh+28);return;
+   ctx.fillStyle=dark?'#EAE3D5':INK;ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.fillText(modes[id].artist,v.w/2,v.top+hh+19,Math.max(1,v.w-20));ctx.font='11px sans-serif';const full=label(id,s.level);ctx.fillText(full.slice(modes[id].artist.length+3),v.w/2,v.top+hh+34,Math.max(1,v.w-20));return;
   }
   ctx.save();ctx.translate(b.x,b.y);ctx.scale(b.scale,b.scale);
   composition(id,s.level,ctx,W,H,s.index);
@@ -141,7 +204,7 @@ const V3Art = (() => {
   ctx.restore();
  }
  const adapter=id=>({create:s=>create(id,s),update:(s,dt)=>update(id,s,dt),draw:(s,c,v)=>draw(id,s,c,v),input:(s,a,p,v)=>input(id,s,a,p,v),level:s=>s.level,gallery:(n,c,w,h)=>composition(id,n,c,w,h)});
- return {ids,modes,pieces,create,update,input,draw,composition,adapter};
+ return {ids,modes,artworks,pieces,create,update,input,draw,composition,adapter,label,source,setImageReady(fn){onImageReady=fn;}};
 })();
 if(typeof module!=='undefined')module.exports=V3Art;
 if(typeof InfinityPortals!=='undefined')for(const id of V3Art.ids)InfinityPortals[id]=V3Art.adapter(id);
