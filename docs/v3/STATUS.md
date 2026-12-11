@@ -125,3 +125,7 @@ python3 -m http.server 3000
 ## Актуализация 14.3
 Повторный прогон после подключения исторических изображений и правок галереи: JS-изолят с адаптерами Node assert/fs/path — PASS для art-portals, migration, world-v3, regions-v3, build-14-2, portal-world, physics, materials, infinity, portals. UI smoke с DOM/Canvas mock — PASS. Проверка сетевых URL выполнена отдельно, фактическое декодирование в Telegram, визуальная оценка, FPS и полный нативный Node-прогон не выполнены.
 См. [BUILD-14.3.md](BUILD-14.3.md).
+
+
+## 11.12.2026 — сборка 14.5
+Интеграция 14.4, NPC и упрощённого HUD. JS-изолят: UI smoke, npc, living-art, art-portals, migration, world-v3, regions-v3, build-14-2 — PASS. Браузер/Telegram, FPS, полный Node и все 100 оригиналов — не подтверждены. Пользователь разрешил публикацию для проверки. См. BUILD-14.5.md.

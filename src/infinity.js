@@ -5,9 +5,11 @@
  const canvas=$('scene'),ctx=canvas.getContext('2d'),tg=window.Telegram?.WebApp, inTG=!!tg?.initData;
  const safe=fn=>{try{return fn()}catch(e){return undefined}};
  const storage=safe(()=>window.localStorage) || safe(()=>localStorage);
+ LivingArt.loadCatalog(storage);
  const stored=V3Save.load(storage);
  const s=I.create({...stored.world,seenMechanics:stored.seenMechanics});
  s.portalLock=stored.portalLock;
+ const npcRuntime=V3NPC.create();let npcLock=stored.npcLock||null;
  const modeStates=stored.modes;
  let mode=stored.mode,ps=mode==='world'?null:InfinityPortals[mode].create(stored.portal||{}),anchor=stored.anchor;
  let w=1,h=1,dpr=1,screen='menu',paused=false,help=false,last=0,clock=0,saveAge=0,flash=0,active=true,audio=null,pointer=null;
@@ -31,21 +33,21 @@
   // Persist the last usable world position while the entrance animation plays.
   if(travel?.type==='enter')world={...world,x:anchor.x,y:anchor.y,companion:anchor.companion};
   V3Save.write(storage,{world,mode,portal:ps,anchor:mode==='world'?null:anchor,
-   modes:modeStates,seenMechanics:[...s.seenMechanics],portalLock:s.portalLock});
+   modes:modeStates,seenMechanics:[...s.seenMechanics],portalLock:s.portalLock,npcLock});
   saveAge=0;
  }
  function resetInput(){pointer=null;keys.clear();}
  function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);if(inTG){const a=tg.safeAreaInset||{},b=tg.contentSafeAreaInset||{};document.documentElement.style.setProperty('--top',Math.max(14,(a.top||0)+(b.top||0)+12)+'px');document.documentElement.style.setProperty('--bottom',Math.max(14,(a.bottom||0)+(b.bottom||0)+12)+'px');}}
  function view(){return {w,h,top:Math.min(h*.36,$('hud').getBoundingClientRect().bottom+10),bottom:h-8,kind:s.kind};}
  function syncUI(){
-  $('menu').hidden=screen!=='menu';$('hud').hidden=screen!=='game';$('pause').hidden=screen!=='game'||!paused||help;$('help').hidden=screen!=='game'||!help;for(const id of ['settings','stats','gallery'])$(id).hidden=overlay!==id;$('pause').hidden=screen!=='game'||!paused||help||!!overlay;$('play').textContent=s.total||s.distance||mode!=='world'?'Продолжить':'Начать';for(const id of ['music','haptic','effects'])$(id).textContent=({music:'Атмосфера',haptic:'Вибрация',effects:'Эффекты'})[id]+': '+(s[id]?'вкл':'выкл');
+  $('menu').hidden=screen!=='menu';$('hud').hidden=screen!=='game';for(const id of ['settings','gallery'])$(id).hidden=overlay!==id;$('pause').hidden=screen!=='game'||!paused||help||!!overlay;$('play').textContent=s.total||s.distance||mode!=='world'?'Продолжить':'Начать';for(const id of ['music','haptic','effects'])$(id).textContent=({music:'Атмосфера',haptic:'Вибрация',effects:'Эффекты'})[id]+': '+(s[id]?'вкл':'выкл');
   $('returnWorld').hidden=mode==='world';$('sound').textContent='Звук: '+(s.sound?'вкл':'выкл');$('chooseRed').setAttribute('aria-pressed',String(s.kind==='red'));$('chooseBlack').setAttribute('aria-pressed',String(s.kind==='black'));
-  $('helpText').textContent=V3Art.modes[mode]?.help||(mode==='speed'?'Свайп влево или вправо — смена полосы. Свайп вверх, касание своей полосы или пробел — прыжок. Фиолетовый знак даёт длинный прыжок.':mode==='proun'?'Коснись цели, выбери дугу и нажми «ПУСК». Перелети стену и приземлись рядом с деталями. Собери три фигуры, чтобы открыть новую композицию.':'Веди пальцем в нужном направлении или используй WASD / стрелки. Синие частицы притягиваются вблизи квадрата. Каждые 10 энергий автоматически ускоряют движение на 3 секунды. Чёрные дыры ведут в другие игры. Вернуться можно через паузу.');
   updateHUD();
   if(inTG)safe(()=>screen==='menu'?tg.BackButton.hide():tg.BackButton.show());
  }
  function updateHUD(){
-  const energy=mode==='world';$('energyDots').hidden=!energy;$('metric').textContent=energy?'ЭНЕРГИЯ':mode==='speed'?'СКОРОСТЬ · '+InfinityPortals.speed.level(ps):mode==='proun'?'ПРОУН · '+ps.level:V3Art.modes[mode].name+' · '+ps.level;
+  const energy=mode==='world';$('energyDots').hidden=!energy;
+  if(mode==='artwork'){$('metric').textContent=ps.done?(ps.recorded?'СОХРАНЕНО':'ОШИБКА СОХРАНЕНИЯ'):ps.prepared?'КАРТИНА '+(ps.slot+1)+'/100':'ЗАГРУЗКА';$('value').textContent=ps.done?'✓':Math.ceil(10-ps.t)+' с';$('boostTrack').hidden=false;$('boostFill').style.width=(100*(1-ps.t/10))+'%';$('coach').hidden=true;return;}$('metric').textContent=energy?'ЭНЕРГИЯ':mode==='speed'?'СКОРОСТЬ · '+InfinityPortals.speed.level(ps):mode==='proun'?'ПРОУН · '+ps.level:V3Art.modes[mode].name+' · '+ps.level;
   $('value').textContent=energy?String(s.total):mode==='speed'?ps.score+' / '+s.record.speed:mode==='proun'?ps.completed+' / '+s.record.proun:ps.index+' / '+V3Art.pieces(mode,ps.level).length;
   for(let i=0;i<10;i++)$('energyDots').children[i].classList.toggle('filled',i<s.energy);
   $('energyCard').classList.toggle('boost',energy&&s.boost>0);
@@ -66,6 +68,7 @@
   V3Physics.reset(s);
   s.companion=I.companionPosition(s,companion);
   s.portalLock=anchor?.portal ? H.lock(anchor.portal,s.time) : null;
+  npcLock={until:s.time+3};
   camX=s.x;camY=s.y;zoom=1;
   mode='world';ps=null;anchor=null;travel=null;trail=[];paused=false;help=false;
   resetInput();releaseFocus();save();syncUI();
@@ -96,9 +99,16 @@
   travel.companion=companion;
   resetInput();save();syncUI();tone(150,'triangle');feel('medium');
  }
+ function startNPC(npc,from){
+  const landing=I.safePosition(s,from)||I.safePosition(s,s);if(!landing)return false;
+  anchor={...landing,npcId:npc.id,companion:{x:s.companion.x,y:s.companion.y}};
+  mode=npc.mode;ps=InfinityPortals[mode].create(modeStates[mode]||{});
+  s.x=s.safeX=landing.x;s.y=s.safeY=landing.y;I.zeroVelocity(s);V3Physics.reset(s);
+  resetInput();save();syncUI();tone(440,'triangle');feel('medium');return true;
+ }
  function completePortal(){
-  mode=travel.portal.mode;
-  ps=InfinityPortals[mode].create(modeStates[mode]||{});
+  mode='artwork';
+  ps=LivingArt.start(storage);
   travel=null;
   s.x=s.safeX=anchor.x;
   s.y=s.safeY=anchor.y;
@@ -156,7 +166,7 @@
    if(mechanicTip.remaining<=0)mechanicTip=null;
   }
   if(mode==='world'){
-   const events={collected:0,boosted:false,materials:[]},dir=direction();
+   const events={collected:0,boosted:false,materials:[]},dir=direction(),beforeNPC={x:s.x,y:s.y};
    accumulator=Math.min(.05,accumulator+dt);
    while(accumulator+1e-8>=I.fixedStep){
     const event=I.step(s,I.fixedStep,dir);
@@ -169,6 +179,7 @@
      if(travel){accumulator=0;break;}
     }
    }
+   if(!travel){const npc=V3NPC.step(npcRuntime,s,beforeNPC,dt,I,V3Physics,npcLock,Math.min(1200,Math.max(700,Math.max(w,h)/(2*zoom)+160)));if(npc&&startNPC(npc,beforeNPC)){accumulator=0;return;}}
    updateCamera(dt);
    const movingFast=Math.hypot(s.vx,s.vy)>270;
    trailAge+=dt;
@@ -189,6 +200,12 @@
      s.seenMechanics.add(contact.material);
      mechanicTip={text:tips[contact.material],remaining:3.2};
     }
+   }
+  }else if(mode==='artwork'){
+   LivingArt.update(ps,dt);
+   if(ps.done){
+    if(!ps.recorded&&LivingArt.record(storage,ps)){tone(700);feel('success');save();}
+    if(ps.recorded){ps.doneAge=(ps.doneAge||0)+dt;if(ps.doneAge>=1.2){returnToWorld();return;}}
    }
   }else{
    const p=InfinityPortals[mode],before=mode==='speed'?ps.score:ps.completed,oldLevel=p.level(ps),hits=ps.hits||0;
@@ -261,6 +278,7 @@
   for(const portal of portals)if(visible(portal.x,portal.y,H.FIELD)){
    H.draw(ctx,portal,s.time,portal.id===travel?.portal.id?pose.warp:1,!fxOn());
   }
+  for(const npc of npcRuntime.visible)if(visible(npc.x,npc.y,V3NPC.SIDE)){const bg=I.background(npc.x,npc.y,s.seed);V3NPC.draw(ctx,npc,bg[0]<100?light:ink);}
   if(fxOn()&&!pose){
    for(let i=0;i<trail.length;i++){
     ctx.globalAlpha=(i+1)/trail.length*.25;
@@ -286,7 +304,7 @@
   rect(cx+scale*.46,cy+Math.cos(t*1.2)*12,scale,scale,.17-t*.07,red);
  }
  function drawPortalMode(){
-  if(V3Art.modes[mode]){InfinityPortals[mode].draw(ps,ctx,view());return;}
+  if(mode==='artwork'||V3Art.modes[mode]){InfinityPortals[mode].draw(ps,ctx,view());return;}
   ctx.fillStyle=paper;ctx.fillRect(0,0,w,h);const t=clock;
   for(let i=-1;i<w/56+1;i++){const x=i*56+(mode==='speed'?0:Math.sin(t*.25)*14);line(x,0,x+(mode==='proun'?h*.16:0),h,'#D6CDBD');}
   for(let y=(mode==='speed'?t*70:Math.sin(t*.2)*15)%45-45;y<h;y+=45)line(0,y,w,y,'#D6CDBD');
@@ -313,6 +331,7 @@
   safe(()=>canvas.setPointerCapture(e.pointerId));
  });
  canvas.addEventListener('pointermove',e=>{
+   if(mode==='artwork'&&screen==='game'&&!paused&&!travel&&pointer)LivingArt.move(ps,pos(e),view());
   if(pointer?.id!==e.pointerId)return;
   if(e.pointerType==='mouse'&&e.buttons===0){pointer=null;lastTap=-1000;return;}
   Object.assign(pointer,pos(e));
@@ -353,16 +372,15 @@
  window.addEventListener('keydown',e=>{if(e.code==='Escape'&&overlay){overlay='';syncUI();return;}if(e.code==='Escape'&&screen==='game'){e.preventDefault();paused?($('resume').click()):pauseGame();return;}if(screen!=='game'||paused||travel||e.target?.tagName==='BUTTON'||!keyMap[e.code])return;e.preventDefault();if(mode==='world'){if(e.code!=='Space')keys.add(e.code);}else if(!e.repeat)portalInput(keyMap[e.code]);});
  window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',resetInput);
  $('play').onclick=()=>{tone(440);showGame();};$('chooseRed').onclick=()=>{if(mode==='world')s.kind='red';save();syncUI();};$('chooseBlack').onclick=()=>{if(mode==='world')s.kind='black';save();syncUI();};
- $('sound').onclick=()=>{s.sound=!s.sound;save();syncUI();if(s.sound)tone();};for(const id of ['music','haptic','effects'])$(id).onclick=()=>{s[id]=!s[id];save();syncUI();};$('settingsOpen').onclick=()=>{overlay='settings';syncUI();};$('settingsBack').onclick=()=>{overlay='';syncUI();};$('statsOpen').onclick=()=>{overlay='stats';$('statsText').textContent=['Области: '+s.visited.size+'/'+I.names.length,'Энергия: '+s.total,'Расстояние: '+Math.round(s.distance),'Время: '+Math.floor(s.time/60)+' мин','Скорость: '+(Math.floor(s.record.speed/14)+1)+' ур.','Проуны: '+s.record.proun].join(String.fromCharCode(10));syncUI();};$('statsBack').onclick=()=>{overlay='';syncUI();};function galleryItems(){
+ $('sound').onclick=()=>{s.sound=!s.sound;save();syncUI();if(s.sound)tone();};for(const id of ['music','haptic','effects'])$(id).onclick=()=>{s[id]=!s[id];save();syncUI();};$('settingsOpen').onclick=()=>{overlay='settings';syncUI();};$('settingsBack').onclick=()=>{overlay='';syncUI();};function galleryItems(){
   const items=s.gallery.map(n=>({mode:'proun',level:n}));
   for(const id of V3Art.ids){
    const state=mode===id?ps:modeStates[id],completed=Math.max(0,Math.floor(state?.completed||0));
    if(completed>25&&V3Art.artworks[id])items.push({mode:id,level:1});
    for(let n=Math.max(1,completed-24);n<=completed;n++)items.push({mode:id,level:n});
-  }return items;
+  }return items.concat(LivingArt.entries(storage).map(entry=>({mode:'artwork',entry})));
  }
- function gallery(){const c=$('galleryCanvas'),g=c.getContext('2d'),items=galleryItems();g.fillStyle=paper;g.fillRect(0,0,c.width,c.height);galleryIndex=Math.max(0,Math.min(galleryIndex,items.length-1));const entry=items[galleryIndex];$('galleryLabel').textContent=entry?(entry.mode==='proun'?'Композиция '+entry.level:V3Art.label(entry.mode,entry.level))+' · '+(galleryIndex+1)+'/'+items.length:'Пока нет собранных композиций';if(entry)InfinityPortals[entry.mode].gallery(entry.level,g,c.width,c.height);const source=entry&&V3Art.source(entry.mode,entry.level);const link=$('gallerySource');if(link){link.hidden=!source;if(source)link.href=source;else link.href='#';}$('galleryPrev').disabled=galleryIndex===0;$('galleryNext').disabled=galleryIndex>=items.length-1;}$('galleryOpen').onclick=()=>{overlay='gallery';galleryIndex=Math.max(0,galleryItems().length-1);syncUI();gallery();};$('galleryPrev').onclick=()=>{galleryIndex=Math.max(0,galleryIndex-1);gallery();};$('galleryNext').onclick=()=>{galleryIndex=Math.min(galleryItems().length-1,galleryIndex+1);gallery();};V3Art.setImageReady(()=>{if(overlay==='gallery')gallery();});$('galleryBack').onclick=()=>{overlay='stats';syncUI();};$('pauseBtn').onclick=pauseGame;$('resume').onclick=()=>{paused=false;help=false;accumulator=0;resetInput();releaseFocus();syncUI();};$('returnWorld').onclick=returnToWorld;$('toMenu').onclick=menu;$('how').onclick=()=>{help=true;syncUI();};$('helpBack').onclick=()=>{help=false;syncUI();};
- $('exit').onclick=()=>{save();if(inTG)safe(()=>tg.close());else menu();};
+ function gallery(){const c=$('galleryCanvas'),g=c.getContext('2d'),items=galleryItems();g.fillStyle=paper;g.fillRect(0,0,c.width,c.height);galleryIndex=Math.max(0,Math.min(galleryIndex,items.length-1));const entry=items[galleryIndex];$('galleryLabel').textContent=entry?(entry.mode==='artwork'?LivingArt.label(entry.entry.state):entry.mode==='proun'?'Композиция '+entry.level:V3Art.label(entry.mode,entry.level))+' · '+(galleryIndex+1)+'/'+items.length:'Пока нет собранных композиций';if(entry?.mode==='artwork'){const selected=galleryIndex,stillCurrent=()=>overlay==='gallery'&&galleryIndex===selected;LivingArt.gallery(entry.entry,g,c.width,c.height,stillCurrent);setTimeout(()=>{if(stillCurrent()&&entry.entry.state.original)LivingArt.gallery(entry.entry,g,c.width,c.height,stillCurrent);},900);}else if(entry)InfinityPortals[entry.mode].gallery(entry.level,g,c.width,c.height);const source=entry?.mode==='artwork'?entry.entry.state.source?.source:entry&&V3Art.source(entry.mode,entry.level);const link=$('gallerySource');if(link){link.hidden=!source;if(source)link.href=source;else link.href='#';}$('galleryPrev').disabled=galleryIndex===0;$('galleryNext').disabled=galleryIndex>=items.length-1;}$('galleryOpen').onclick=()=>{overlay='gallery';galleryIndex=Math.max(0,galleryItems().length-1);syncUI();gallery();};$('galleryPrev').onclick=()=>{galleryIndex=Math.max(0,galleryIndex-1);gallery();};$('galleryNext').onclick=()=>{galleryIndex=Math.min(galleryItems().length-1,galleryIndex+1);gallery();};V3Art.setImageReady(()=>{if(overlay==='gallery')gallery();});$('galleryBack').onclick=()=>{overlay='';syncUI();};$('pauseBtn').onclick=pauseGame;$('resume').onclick=()=>{paused=false;help=false;accumulator=0;resetInput();releaseFocus();syncUI();};$('returnWorld').onclick=returnToWorld;$('toMenu').onclick=menu;
  function activity(on){
   active=on;accumulator=0;
   if(!on){
@@ -372,6 +390,6 @@
   }else if(!frameId){last=0;frameId=requestAnimationFrame(frame);}
  }
  document.addEventListener('visibilitychange',()=>activity(!document.hidden&&(!inTG||tg.isActive!==false)));window.addEventListener('pagehide',save);window.addEventListener('resize',resize);
- if(inTG){safe(()=>tg.ready());safe(()=>tg.expand());safe(()=>tg.setHeaderColor(paper));safe(()=>tg.setBackgroundColor(paper));safe(()=>tg.disableVerticalSwipes());if(['ios','android','android_x'].includes(tg.platform)){safe(()=>tg.requestFullscreen());safe(()=>tg.lockOrientation());}safe(()=>tg.BackButton.onClick(()=>{if(screen==='game')pauseGame();else tg.close();}));for(const ev of ['safeAreaChanged','contentSafeAreaChanged','fullscreenChanged','viewportChanged'])safe(()=>tg.onEvent(ev,resize));safe(()=>tg.onEvent('deactivated',()=>activity(false)));safe(()=>tg.onEvent('activated',()=>activity(!document.hidden)));}
+ if(inTG){safe(()=>tg.ready());safe(()=>tg.expand());safe(()=>tg.setHeaderColor(paper));safe(()=>tg.setBackgroundColor(paper));safe(()=>tg.disableVerticalSwipes());if(['ios','android','android_x'].includes(tg.platform)){safe(()=>tg.requestFullscreen());safe(()=>tg.lockOrientation());}safe(()=>tg.BackButton.onClick(()=>{if(overlay){overlay='';syncUI();}else if(screen==='game')pauseGame();else tg.close();}));for(const ev of ['safeAreaChanged','contentSafeAreaChanged','fullscreenChanged','viewportChanged'])safe(()=>tg.onEvent(ev,resize));safe(()=>tg.onEvent('deactivated',()=>activity(false)));safe(()=>tg.onEvent('activated',()=>activity(!document.hidden)));}
  resize();syncUI();activity(!document.hidden);
 })();

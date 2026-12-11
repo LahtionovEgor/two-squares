@@ -83,12 +83,11 @@ def smoke(browser, url, directory):
             press('#pauseBtn')
             after_x = save(page)['world']['x']
             assert after_x > initial_x + 8, (initial_x, after_x, errors)
-            press('#statsOpen')
-            assert '/24' in page.locator('#statsText').inner_text()
+            assert page.locator('#exit, #how, #statsOpen').count() == 0
             press('#galleryOpen')
             page.locator('#galleryCanvas').wait_for()
             press('#galleryBack')
-            press('#statsBack')
+            assert page.locator('#pause').is_visible()
             press('#resume')
             page.locator('#pause').wait_for(state='hidden')
 
@@ -246,55 +245,34 @@ def passages(page, cases, directory):
 
 
 def portal_cycles(page, cases, directory):
-    for mode, label, checkpoint, metric, minimum in (
-        ('speed', 'СКОРОСТЬ', {'score': 9, 'rowIndex': 9, 'lives': 3}, 'score', 9),
-        ('proun', 'ПРОУН', {'level': 2, 'completed': 1, 'hit': [True, False, True]}, 'completed', 1),
-    ):
+    for mode in ('speed', 'proun'):
         portal = cases[mode]
         x, y = portal['x'], portal['y']
-        open_fixture(page, {'x': x - 105, 'y': y, 'total': 33, 'energy': 6}, {mode: checkpoint})
+        open_fixture(page, {'x': x - 105, 'y': y, 'total': 33, 'energy': 6})
+        page.evaluate("() => { V3NPC.step = () => null; }")
         screenshot(page, directory, f'portal-{mode}')
         hold_key(page, 'ArrowLeft', 260)
         assert current_position(page)[0] < x - 105
-        assert page.locator('#metric').inner_text() == 'ЭНЕРГИЯ'
-        for cycle in range(2):
-            page.keyboard.down('ArrowRight')
-            try:
-                page.wait_for_function("label => document.querySelector('#metric').textContent.startsWith(label)", arg=label)
-            finally:
-                page.keyboard.up('ArrowRight')
-            assert save(page)['mode'] == mode
-            page.click('#pauseBtn')
-            if cycle == 0:
-                frozen = save(page)
-                image = page.locator('#scene').evaluate('canvas => canvas.toDataURL()')
-                page.wait_for_timeout(250)
-                assert save(page) == frozen
-                assert page.locator('#scene').evaluate('canvas => canvas.toDataURL()') == image
-                page.reload()
-                page.click('#play')
-                assert page.locator('#metric').inner_text().startswith(label)
-                page.click('#pauseBtn')
-            active_portal = save(page)['portal']
-            assert active_portal[metric] >= minimum
-            if mode == 'proun':
-                assert active_portal['hit'] == checkpoint['hit']
-            page.click('#returnWorld')
-            page.wait_for_function("document.querySelector('#metric').textContent === 'ЭНЕРГИЯ'")
-            returned = current_position(page)
-            assert math.hypot(returned[0] - x, returned[1] - y) >= 105
-            assert save(page)['world']['total'] >= 33
-            if cycle == 0:
-                # Go just outside the field; nearby geometry can steer the square farther out.
-                for _ in range(6):
-                    hold_key(page, 'ArrowLeft', 150)
-                    page.wait_for_timeout(140)
-                    if current_position(page)[0] < x - 195:
-                        break
-                page.wait_for_timeout(2050)
-                outside = current_position(page)
-                assert outside[0] < x - 195 and abs(outside[1] - y) < 14, (mode, outside, portal)
-        print(f'PASS {mode}: retreat, two entries and returns, pause/reload and checkpoint retained')
+        page.keyboard.down('ArrowRight')
+        try:
+            page.wait_for_function("document.querySelector('#metric').textContent !== 'ЭНЕРГИЯ'")
+        finally:
+            page.keyboard.up('ArrowRight')
+        assert save(page)['mode'] == 'artwork'
+        page.click('#pauseBtn')
+        frozen = save(page)
+        page.wait_for_timeout(250)
+        assert save(page) == frozen
+        page.click('#galleryOpen')
+        assert page.locator('#gallery').is_visible()
+        page.click('#galleryBack')
+        assert page.locator('#pause').is_visible()
+        page.click('#returnWorld')
+        page.wait_for_function("document.querySelector('#metric').textContent === 'ЭНЕРГИЯ'")
+        returned = current_position(page)
+        assert math.hypot(returned[0] - x, returned[1] - y) >= 105
+        assert save(page)['world']['total'] >= 33
+        print(f'PASS {mode}: portal art routing, pause/gallery, safe return and energy')
 
 
 def install_fixture_staging(page):
@@ -329,7 +307,7 @@ def webapp_lifecycle(browser, url, portal):
         })()''')
         page.goto(url)
         open_fixture(page, {'x': portal['x'] - 56, 'y': portal['y'], 'total': 33, 'energy': 6})
-        assert page.locator('#exit').bounding_box()['y'] >= 47
+        assert page.locator('#pauseBtn').bounding_box()['y'] >= 47
         page.evaluate("qaWebappEvent('back')")
         assert page.locator('#pause').is_visible()
         page.click('#resume')

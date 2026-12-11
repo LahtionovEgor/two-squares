@@ -8,7 +8,7 @@ const V3Save = (() => {
   const sources = [
     [KEY, 3], ['two-squares-infinity-v21', 21], ['two-squares-infinity-v2', 2], ['two-squares-mvp-v1', 1],
   ];
-  const modeNames = ['speed', 'proun', ...['gravity','orbits','architectonics','broadway','darkness','fracture','light','fugue']];
+  const modeNames = ['speed', 'proun', 'artwork', ...['gravity','orbits','architectonics','broadway','darkness','fracture','light','fugue']];
   const maxCoordinate = 1e9;
   const maskLimit = 4096;
   const maskLifetime = 600;
@@ -123,6 +123,7 @@ const V3Save = (() => {
       if ((typeof id === 'string' && id.length > 0 && id.length <= 128) || Number.isSafeInteger(id)) portal.id = id;
       start.portal = portal;
     }
+    if(typeof value.npcId==='string'&&/^npc:-?\d+,-?\d+$/.test(value.npcId))start.npcId=value.npcId;
     const companion = point(value.companion);
     if (companion) start.companion = companion;
     return start;
@@ -136,7 +137,7 @@ const V3Save = (() => {
 
   function modeSnapshot(mode, value, version) {
     if (!isRecord(value)) return null;
-    const result = copy(value, 6, { left: 512 });
+    const result = copy(value, 6, { left: mode === 'artwork' ? 1024 : 512 });
     const fields = mode === 'speed' ? ['score', 'rowIndex', 'streak', 'hits', 'lives', 'lane', 'boost'] : ['level', 'completed', 'score'];
     for (const key of fields) {
       if (!(key in result)) continue;
@@ -189,6 +190,7 @@ const V3Save = (() => {
       anchor: mode === 'world' ? null : anchorSnapshot(stored.anchor, mode), modes,
       seenMechanics: mechanics(stored.seenMechanics),
       portalLock: lockSnapshot(stored.portalLock),
+      npcLock: Number.isFinite(stored.npcLock?.until)?{until:number(stored.npcLock.until,0,0,world.time+3)}:null,
     };
   }
 
