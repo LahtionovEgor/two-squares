@@ -45,7 +45,7 @@ const LivingArt = (() => {
   return loading;
  }
  function entries(storage){const a=read(storage,KEY,[]);return Array.isArray(a)?a.filter(x=>x&&Number.isInteger(x.slot)&&x.slot>=0&&x.slot<N&&x.state).slice(-200):[];}
- function nextSlot(storage){const a=entries(storage),used=new Set(a.map(x=>x.slot));for(let i=0;i<N;i++)if(!used.has(i))return i;return mod((a[a.length-1]?.slot??-1)+1,N);}
+ function nextSlot(storage){const a=entries(storage),used=new Set(a.map(x=>x.slot)),originals=new Set(a.filter(x=>x.state.original).map(x=>x.state.source?.id));for(let i=0;i<catalog.length;i++)if(!originals.has(catalog[i].id))return i;for(let i=0;i<N;i++)if(!used.has(i))return i;return mod((a[a.length-1]?.slot??-1)+1,N);}
  function image(a){
   if(!a||typeof Image==='undefined')return null;
   if(!images.has(a.id)){
@@ -61,7 +61,7 @@ const LivingArt = (() => {
    wait:0,t:clamp(num(saved.t,0),0,DURATION),x:clamp(num(saved.x,W/2),10,W-10),y:clamp(num(saved.y,H/2),10,H-10),
    tx:clamp(num(saved.tx,W/2),10,W-10),ty:clamp(num(saved.ty,H/2),10,H-10),brush:mod(Math.floor(num(saved.brush,0)),4),
    color:mod(Math.floor(num(saved.color,0)),palette.length),marks:Array.isArray(saved.marks)?saved.marks.slice(0,32).filter(m=>Array.isArray(m)&&m.length===6&&m.every(Number.isFinite)):[],
-   pulse:clamp(num(saved.pulse,0),0,1),stamp:clamp(num(saved.stamp,0),0,1),done:!!saved.done,recorded:!!saved.recorded};
+   pulse:clamp(num(saved.pulse,0),0,1),stamp:clamp(num(saved.stamp,0),0,1),done:!!saved.done,recorded:!!saved.recorded,doneAge:clamp(num(saved.doneAge,0),0,2)};
  }
  function start(storage){const slot=nextSlot(storage);loadCatalog(storage);return create({slot,source:catalog[slot]||null});}
  function prepare(s,dt){
@@ -86,7 +86,7 @@ const LivingArt = (() => {
   s.pulse=Math.max(0,s.pulse-dt);
   if(s.t>=DURATION-1e-8){s.t=DURATION;s.done=true;}
  }
- function board(v){const k=Math.max(.01,Math.min((v.w-12)/W,(v.bottom-v.top-10)/H));return {k,x:(v.w-W*k)/2,y:v.top+(v.bottom-v.top-H*k)/2};}
+ function board(v){const k=Math.max(.01,Math.min((v.w-12)/W,(v.bottom-v.top-40)/H));return {k,x:(v.w-W*k)/2,y:v.top+(v.bottom-v.top-30-H*k)/2};}
  function input(s,a,p,v){
   if(s.done||!s.prepared)return;
   const dirs={left:[-1,0],swipeLeft:[-1,0],right:[1,0],swipeRight:[1,0],up:[0,-1],swipeUp:[0,-1],down:[0,1],swipeDown:[0,1]};
@@ -113,8 +113,15 @@ const LivingArt = (() => {
    const motion=kind===2?Math.sin((time-at)*3+angle)*12:0;ctx.save();ctx.translate(x+motion,y+motion*.35);ctx.rotate(angle+(kind===2?Math.sin((time-at)*2)*.4:0));ctx.fillStyle=ctx.strokeStyle=palette[mod(c,palette.length)];
    if(kind===0){ctx.globalAlpha=.46;ctx.fillRect(-23,-23,46,46);}
    else if(kind===1){ctx.lineWidth=3+c%3;ctx.beginPath();ctx.moveTo(-32,-12);ctx.lineTo(26,12);ctx.stroke();}
-   else if(kind===2){ctx.globalAlpha=.83;ctx.beginPath();ctx.moveTo(-17,15);ctx.lineTo(20,15);ctx.lineTo(0,-22);ctx.closePath();ctx.fill();}
-   else {ctx.globalAlpha=.72;ctx.fillRect(-17,-17,34,34);ctx.rotate(.6);ctx.strokeRect(-23,-23,46,46);}
+   else if(kind===2||kind===3){
+    // Reposition a patch of the actual image, not just a foreground decoration.
+    if(ready){const img=im.img,k=Math.min(W/img.naturalWidth,H/img.naturalHeight),ix=(W-img.naturalWidth*k)/2,iy=(H-img.naturalHeight*k)/2;
+      const sx=clamp((x-ix-20)/k,0,Math.max(0,img.naturalWidth-40/k)),sy=clamp((y-iy-20)/k,0,Math.max(0,img.naturalHeight-40/k));
+      const sw=Math.min(img.naturalWidth-sx,40/k),sh=Math.min(img.naturalHeight-sy,40/k);
+      if(sw>0&&sh>0){ctx.globalAlpha=.94;ctx.drawImage(img,sx,sy,sw,sh,-24,-24,48,48);}
+    }else{ctx.globalAlpha=.83;ctx.beginPath();ctx.moveTo(-17,15);ctx.lineTo(20,15);ctx.lineTo(0,-22);ctx.closePath();ctx.fill();}
+    ctx.globalAlpha=.8;ctx.lineWidth=2;ctx.strokeRect(-24,-24,48,48);
+   }
    ctx.restore();
   }
  }
@@ -123,6 +130,7 @@ const LivingArt = (() => {
   ctx.save();ctx.translate(b.x,b.y);ctx.scale(b.k,b.k);ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();
   picture(ctx,s,s.t);if(s.prepared&&!s.done){ctx.fillStyle=v.kind==='black'?'#171513':'#D2241B';ctx.strokeStyle='#FBFAF3';ctx.lineWidth=1.5;ctx.fillRect(s.x-10,s.y-10,20,20);ctx.strokeRect(s.x-10,s.y-10,20,20);}
   ctx.restore();
+  ctx.fillStyle='#171513';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(s.prepared?label(s):'Подготовка картины…',v.w/2,Math.min(v.bottom-5,b.y+H*b.k+19),Math.max(1,v.w-16));
  }
  function record(storage,s){
   if(!s.done)return false;
