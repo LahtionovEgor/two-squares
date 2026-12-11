@@ -123,6 +123,7 @@ const V3Save = (() => {
       if ((typeof id === 'string' && id.length > 0 && id.length <= 128) || Number.isSafeInteger(id)) portal.id = id;
       start.portal = portal;
     }
+    if(typeof value.npcId==='string'&&/^npc:-?\d+,-?\d+$/.test(value.npcId))start.npcId=value.npcId;
     const companion = point(value.companion);
     if (companion) start.companion = companion;
     return start;
@@ -189,6 +190,7 @@ const V3Save = (() => {
       anchor: mode === 'world' ? null : anchorSnapshot(stored.anchor, mode), modes,
       seenMechanics: mechanics(stored.seenMechanics),
       portalLock: lockSnapshot(stored.portalLock),
+      npcLock: Number.isFinite(stored.npcLock?.until)?{until:number(stored.npcLock.until,0,0,world.time+3)}:null,
     };
   }
 
