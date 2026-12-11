@@ -8,7 +8,7 @@ const V3Save = (() => {
   const sources = [
     [KEY, 3], ['two-squares-infinity-v21', 21], ['two-squares-infinity-v2', 2], ['two-squares-mvp-v1', 1],
   ];
-  const modeNames = ['speed', 'proun', ...['gravity','orbits','architectonics','broadway','darkness','fracture','light','fugue']];
+  const modeNames = ['speed', 'proun', 'artwork', ...['gravity','orbits','architectonics','broadway','darkness','fracture','light','fugue']];
   const maxCoordinate = 1e9;
   const maskLimit = 4096;
   const maskLifetime = 600;
@@ -136,7 +136,7 @@ const V3Save = (() => {
 
   function modeSnapshot(mode, value, version) {
     if (!isRecord(value)) return null;
-    const result = copy(value, 6, { left: 512 });
+    const result = copy(value, 6, { left: mode === 'artwork' ? 1024 : 512 });
     const fields = mode === 'speed' ? ['score', 'rowIndex', 'streak', 'hits', 'lives', 'lane', 'boost'] : ['level', 'completed', 'score'];
     for (const key of fields) {
       if (!(key in result)) continue;
