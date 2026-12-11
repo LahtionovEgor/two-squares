@@ -368,8 +368,8 @@ const V3World = (() => {
 
   function portalAt(cx, cy, z, worldSeed = 0) {
     const nearest = cx === -2 && cy === 2 ? 'speed' : cx === 2 && cy === -2 ? 'proun' : null;
-    const valid = portalRegions.has(z) && mod(cx, 4) === 2 && mod(cy, 4) === 2 &&
-      hash(cx, cy, worldSeed, 95) % 4 !== 0;
+    const valid = z !== 4 && z !== 8 && mod(cx, 2) === 0 && mod(cy, 2) === 0 &&
+      Math.hypot((cx + .5) * CHUNK - START.x, (cy + .5) * CHUNK - START.y) > 400;
     if (!nearest && !valid) return null;
     const art = ['gravity','orbits','architectonics','broadway','darkness','fracture','light','fugue'];
     const selector = hash(cx, cy, worldSeed, 97) % 12;
@@ -399,7 +399,7 @@ const V3World = (() => {
        if (Math.abs(px-x)+radius>181 || Math.abs(py-y)+radius>181) return;
        for(let pyc=cy-1;pyc<=cy+1;pyc++) for(let pxc=cx-1;pxc<=cx+1;pxc++) {
          if(pxc===cx&&pyc===cy) continue;
-         if(mod(pxc,4)!==2||mod(pyc,4)!==2) continue;
+         if(mod(pxc,2)!==0||mod(pyc,2)!==0) continue;
          const nominal=macroType(Math.floor(pxc/4),Math.floor(pyc/4),worldSeed);
          if(nominal===4||nominal===8) continue;
          const p=portalAt(pxc,pyc,area((pxc+.5)*CHUNK,(pyc+.5)*CHUNK,worldSeed),worldSeed);
