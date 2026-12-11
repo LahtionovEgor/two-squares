@@ -208,17 +208,7 @@ const V3BlackHole = (() => {
     const opacity = ctx.globalAlpha;
     ctx.globalAlpha = opacity * .75;
     if (portal.mode === 'speed') speed(ctx, t);
-    else if(portal.mode==='proun') proun(ctx,t);
-    else {
-      const ids=['gravity','orbits','architectonics','broadway','darkness','fracture','light','fugue'], index=ids.indexOf(portal.mode);
-      const palette=[RED,BLUE,INK,'#D7AE32',WINE,RED,'#338255',BLUE];
-      ctx.strokeStyle=palette[index]||INK;ctx.lineWidth=3;
-      for(let i=0;i<3;i++){ctx.save();ctx.rotate(i*TAU/3+t*.15);
-        if(index%2===0){ctx.strokeRect(36+i*8,-10,28+i*8,20);}
-        else {ctx.beginPath();ctx.arc(0,0,45+i*13,0,1.3);ctx.stroke();}
-        ctx.restore();
-      }
-    }
+    else proun(ctx, t);
     ctx.globalAlpha = opacity;
     ctx.fillStyle = INK;
     ctx.beginPath();
