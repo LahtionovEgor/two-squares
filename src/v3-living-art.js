@@ -45,12 +45,11 @@ const LivingArt = (() => {
   return loading;
  }
  function entries(storage){const a=read(storage,KEY,[]);return Array.isArray(a)?a.filter(x=>x&&Number.isInteger(x.slot)&&x.slot>=0&&x.slot<N&&x.state).slice(-200):[];}
- function nextSlot(storage){const a=entries(storage),used=new Set(a.map(x=>x.slot)),originals=new Set(a.filter(x=>x.state.original).map(x=>x.state.source?.id));for(let i=0;i<catalog.length;i++)if(!originals.has(catalog[i].id))return i;for(let i=0;i<N;i++)if(!used.has(i))return i;return mod((a[a.length-1]?.slot??-1)+1,N);}
+ function nextSlot(storage){const a=entries(storage),used=new Set(a.map(x=>x.slot)),originals=new Set(a.filter(x=>x.state.original).map(x=>x.state.source?.id));for(let i=0;i<catalog.length;i++)if(!originals.has(catalog[i].id)&&!used.has(i))return i;for(let i=0;i<N;i++)if(!used.has(i))return i;for(let i=0;i<catalog.length;i++)if(!originals.has(catalog[i].id))return i;return mod((a[a.length-1]?.slot??-1)+1,N);}
  function image(a){
   if(!a||typeof Image==='undefined')return null;
   if(!images.has(a.id)){
-   const img=new Image();img.decoding='async';img.referrerPolicy='no-referrer';const item={img,status:'loading'};
-   img.onload=()=>item.status='ready';img.onerror=()=>item.status='failed';img.src=a.image;images.set(a.id,item);
+   const item={img:null,status:'loading'};const request=cors=>{const img=new Image();item.img=img;img.decoding='async';img.referrerPolicy='no-referrer';if(cors)img.crossOrigin='anonymous';img.onload=()=>item.status='ready';img.onerror=()=>cors?request(false):item.status='failed';img.src=a.image;};request(true);images.set(a.id,item);
    if(images.size>12)images.delete(images.keys().next().value);
   }
   return images.get(a.id);
@@ -61,7 +60,7 @@ const LivingArt = (() => {
    wait:0,t:clamp(num(saved.t,0),0,DURATION),x:clamp(num(saved.x,W/2),10,W-10),y:clamp(num(saved.y,H/2),10,H-10),
    tx:clamp(num(saved.tx,W/2),10,W-10),ty:clamp(num(saved.ty,H/2),10,H-10),brush:mod(Math.floor(num(saved.brush,0)),4),
    color:mod(Math.floor(num(saved.color,0)),palette.length),marks:Array.isArray(saved.marks)?saved.marks.slice(0,32).filter(m=>Array.isArray(m)&&m.length===6&&m.every(Number.isFinite)):[],
-   pulse:clamp(num(saved.pulse,0),0,1),stamp:clamp(num(saved.stamp,0),0,1),done:!!saved.done,recorded:!!saved.recorded,doneAge:clamp(num(saved.doneAge,0),0,2)};
+   pulse:clamp(num(saved.pulse,0),0,1),stamp:clamp(num(saved.stamp,0),0,1),done:!!saved.done,recorded:!!saved.recorded,doneAge:clamp(num(saved.doneAge,0),0,2),captureId:typeof saved.captureId==='string'?saved.captureId.slice(0,80):''};
  }
  function start(storage){const slot=nextSlot(storage);loadCatalog(storage);return create({slot,source:catalog[slot]||null});}
  function prepare(s,dt){
@@ -132,13 +131,17 @@ const LivingArt = (() => {
   ctx.restore();
   ctx.fillStyle='#171513';ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(s.prepared?label(s):'Подготовка картины…',v.w/2,Math.min(v.bottom-5,b.y+H*b.k+19),Math.max(1,v.w-16));
  }
+ let dbPromise=null;
+ function db(){if(typeof indexedDB==='undefined')return Promise.resolve(null);if(!dbPromise)dbPromise=new Promise(resolve=>{try{const q=indexedDB.open(KEY+'-images',1);q.onupgradeneeded=()=>q.result.createObjectStore('pictures');q.onsuccess=()=>resolve(q.result);q.onerror=q.onblocked=()=>resolve(null);}catch{resolve(null);}});return dbPromise;}
+ function snapshot(s,removed){if(typeof document==='undefined'||!s.captureId)return;try{const c=document.createElement('canvas');c.width=W*2;c.height=H*2;const g=c.getContext('2d');g.scale(2,2);picture(g,s,s.t);c.toBlob(blob=>{if(!blob)return;db().then(d=>{if(!d)return;try{const tx=d.transaction('pictures','readwrite'),os=tx.objectStore('pictures');os.put(blob,s.captureId);for(const id of removed)if(id)os.delete(id);}catch{}});},'image/jpeg',.88);}catch{/* CORS or storage refusal: the vector recipe remains saved. */}}
+ function savedImage(id){return db().then(d=>new Promise(resolve=>{if(!d||!id){resolve(null);return;}try{const q=d.transaction('pictures','readonly').objectStore('pictures').get(id);q.onsuccess=()=>resolve(q.result||null);q.onerror=()=>resolve(null);}catch{resolve(null);}}));}
  function record(storage,s){
   if(!s.done)return false;
-  const a=entries(storage),state=create(s);state.recorded=true;
+  const a=entries(storage);if(s.recorded)return true;if(!s.captureId)s.captureId=Date.now().toString(36)+'-'+s.slot+'-'+a.length;const state=create(s);state.recorded=true;
   const last=a[a.length-1];if(last&&last.slot===s.slot&&JSON.stringify(last.state)===JSON.stringify(state)){s.recorded=true;return true;}
-  a.push({slot:s.slot,state});if(!write(storage,KEY,a.slice(-200)))return false;s.recorded=true;return true;
+  a.push({slot:s.slot,state});if(!write(storage,KEY,a.slice(-200)))return false;s.recorded=true;snapshot(state,a.slice(0,Math.max(0,a.length-200)).map(x=>x.state.captureId));return true;
  }
- function gallery(entry,ctx,w,h){const s=create(entry.state),k=Math.min(w/W,h/H);ctx.save();ctx.translate((w-W*k)/2,(h-H*k)/2);ctx.scale(k,k);ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();picture(ctx,s,s.t);ctx.restore();}
+ function gallery(entry,ctx,w,h,stillCurrent){const s=create(entry.state),k=Math.min(w/W,h/H),x=(w-W*k)/2,y=(h-H*k)/2;ctx.save();ctx.translate(x,y);ctx.scale(k,k);ctx.beginPath();ctx.rect(0,0,W,H);ctx.clip();picture(ctx,s,s.t);ctx.restore();if(stillCurrent&&s.captureId&&typeof Image!=='undefined')savedImage(s.captureId).then(blob=>{if(!blob||!stillCurrent())return;const url=URL.createObjectURL(blob),im=new Image();im.onload=()=>{if(stillCurrent())ctx.drawImage(im,x,y,W*k,H*k);URL.revokeObjectURL(url);};im.onerror=()=>URL.revokeObjectURL(url);im.src=url;});}
  function label(s){return s.original&&s.source?s.source.artist+' · '+s.source.title+' · '+s.source.date:'Авторская игровая композиция №'+(s.slot+1)+' (не оригинал художника)';}
  function count(){return catalog.length;}
  return {N,DURATION,KEY,loadCatalog,entries,nextSlot,start,create,update,input,move,render,record,gallery,label,count};
