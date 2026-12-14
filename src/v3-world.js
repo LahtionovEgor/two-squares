@@ -377,7 +377,7 @@ const V3World = (() => {
     return {id: `portal:${cx},${cy}`, x: (cx + .5) * CHUNK, y: (cy + .5) * CHUNK, mode};
   }
 
-  function portalCandidate(cx,cy,worldSeed=0){const nominal=macroType(Math.floor(cx/4),Math.floor(cy/4),worldSeed);if(nominal===4||nominal===8)return null;return portalAt(cx,cy,area((cx+.5)*CHUNK,(cy+.5)*CHUNK,worldSeed),worldSeed);}
+  function portalCandidate(cx,cy,worldSeed=0){if(mod(cx,2)!==0||mod(cy,2)!==0)return null;const nominal=macroType(Math.floor(cx/4),Math.floor(cy/4),worldSeed);if(nominal===4||nominal===8)return null;return portalAt(cx,cy,area((cx+.5)*CHUNK,(cy+.5)*CHUNK,worldSeed),worldSeed);}
   function composition(cx, cy, z, family, worldSeed) {
     const x = (cx + .5) * CHUNK;
     const y = (cy + .5) * CHUNK;
