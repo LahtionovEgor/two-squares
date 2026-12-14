@@ -136,7 +136,8 @@ const V3Materials = (() => {
       if ((material === 'gravity' || material === 'magnetic') && d > 1) {
         const color = body.kind === 'black' ? -1 : 1;
         const sign = material === 'gravity' ? (shape.repel || shape.polarity === -1 ? -1 : 1) : -(shape.polarity ?? 1) * color;
-        const force = (material === 'gravity' && color < 0 ? 125 : 250) * sign * (1 - d / range) * dt / d;
+        const strength=material==='gravity'&&shape.redOrbit?(color<0?0:95):material==='gravity'&&color<0?125:250;
+        const force = strength * sign * (1 - d / range) * dt / d;
         body.vx += dx * force;
         body.vy += dy * force;
       }
