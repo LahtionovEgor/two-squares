@@ -197,6 +197,11 @@ const V3View = (() => {
       ctx.strokeStyle=red;ring(ctx,shape.r*.66);
       ctx.restore();return;
     }
+    if(shape.material==='brake'||shape.material==='viscous'){
+      ctx.strokeStyle=dark?'#C3B9AE':ink;ctx.lineWidth=.85;
+      for(let j=-2;j<=2;j++)for(let i=-1;i<=1;i++){const x=i*halfW*.65+(j%2)*4,y=j*halfH*.38;ctx.beginPath();ctx.moveTo(x-halfW*.22,y);ctx.quadraticCurveTo(x,y-2.5,x+halfW*.22,y);ctx.stroke();}
+      ctx.restore();return;
+    }
     if(shape.material==='flow'||shape.material==='booster'){
       ctx.strokeStyle=shape.material==='booster'?red:color;ctx.lineWidth=shape.material==='booster'?4:2.4;
       ctx.rotate((shape.axis??angle)-angle);
