@@ -377,11 +377,12 @@ const V3World = (() => {
     return {id: `portal:${cx},${cy}`, x: (cx + .5) * CHUNK, y: (cy + .5) * CHUNK, mode};
   }
 
+  function portalCandidate(cx,cy,worldSeed=0){const nominal=macroType(Math.floor(cx/4),Math.floor(cy/4),worldSeed);if(nominal===4||nominal===8)return null;return portalAt(cx,cy,area((cx+.5)*CHUNK,(cy+.5)*CHUNK,worldSeed),worldSeed);}
   function composition(cx, cy, z, family, worldSeed) {
     const x = (cx + .5) * CHUNK;
     const y = (cy + .5) * CHUNK;
     const random = rng(hash(cx, cy, worldSeed, 99));
-    const a = z===5 ? 0 : Math.floor(random() * 16) * Math.PI / 8;
+    const a = [0,3,6,9,16,17,20].includes(z) ? (z===0?Math.PI/8:0) : z===5 ? 0 : Math.floor(random() * 16) * Math.PI / 8;
     const c = Math.cos(a);
     const s = Math.sin(a);
     const prefix = `object:${cx},${cy}:`;
@@ -440,23 +441,23 @@ const V3World = (() => {
     // Art direction is independent from material: zone-specific spatial grammar.
     // Slots: [u,v,width,height,material,quarter-turn].
     const layouts = {
-      0:[[-96,-54,23,105,'movable',0],[62,-80,70,19,'rigid',1],[94,56,22,82,'movable',0],[-46,88,45,19,'movable',1]],
+      0:[[-90,-100,100,20,'rigid',0],[16,-100,96,20,'rigid',0],[-105,70,76,20,'rigid',0],[-23,70,76,20,'rigid',0],[59,70,76,20,'rigid',0],[108,-22,19,64,'movable',0]],
       1:[[-95,-50,28,101,'hazard',0],[80,-65,22,87,'hazard',1],[-45,85,79,20,'rigid',1],[100,74,24,44,'hazard',0]],
-      3:[[-90,-65,105,24,'flow',0],[0,30,118,30,'booster',0],[91,-60,92,24,'flow',0]],
+      3:[[-112,0,46,46,'booster',0],[-36,0,74,40,'flow',0],[48,0,46,46,'booster',0],[118,0,62,40,'flow',0]],
       5:[[-82,-43,27,84,'mirror',0],[82,-43,27,84,'mirror',0],[0,52,15,86,'phase',0]],
-      6:[[-85,-65,54,54,'gravity',0],[78,-37,38,38,'gravity',0],[-12,91,67,67,'gravity',0]],
+      6:[[-110,0,62,62,'gravity',0],[0,0,62,62,'gravity',0],[110,0,62,62,'gravity',0],[0,-115,38,38,'gravity',0]],
       7:[[-90,-73,42,42,'elastic',0],[64,-72,62,62,'elastic',0],[-63,57,51,51,'elastic',0],[77,62,41,41,'elastic',0],[0,0,27,27,'resonant',0]],
-      9:[[-108,0,47,63,'booster',0],[-14,0,70,77,'catapult',0],[91,0,48,63,'booster',0]],
+      9:[[-110,0,47,63,'booster',0],[0,0,70,77,'catapult',0],[110,0,48,63,'booster',0]],
       10:[[-81,-52,19,114,'reflector',0],[72,-37,19,101,'reflector',1],[-13,97,112,18,'reflector',0]],
       11:[[-71,-60,88,77,'fragile',0],[79,57,88,65,'fragile',1],[80,-75,34,41,'movable',0]],
       12:[[-80,-55,76,45,'spring',0],[75,46,74,47,'spring',1],[-65,87,56,56,'elastic',0]],
       13:[[-83,-58,54,54,'magnetic',0],[79,61,65,65,'magnetic',0],[-69,92,33,33,'elastic',0]],
       14:[[-112,-45,22,55,'linked',0],[-52,-15,22,55,'linked',0],[8,15,22,55,'linked',0],[68,45,22,55,'linked',0],[112,96,44,34,'booster',0]],
       15:[[-79,-64,118,16,'rotor',0],[70,48,116,16,'rotor',1],[-63,94,83,14,'rotor',0]],
-      16:[[-65,-17,172,32,'slick',1],[-65,92,32,32,'brake',0],[65,0,178,38,'slick',1]],
+      16:[[-65,-17,172,32,'slick',1],[-48,87,130,65,'brake',0],[65,0,178,38,'slick',1]],
       17:[[-78,-42,118,100,'viscous',0],[69,68,93,76,'viscous',1],[84,-68,34,54,'movable',0]],
       19:[[-76,-68,53,53,'resonant',0],[69,43,60,60,'resonant',0],[-61,95,34,34,'elastic',0]],
-      20:[[-62,-20,165,33,'conveyor',0],[65,17,165,32,'conveyor',1],[108,82,43,35,'booster',0]],
+      20:[[-108,0,90,40,'conveyor',0],[0,0,90,40,'conveyor',0],[108,0,46,40,'booster',0]],
       21:[[-92,-70,38,68,'phase',0],[0,-60,38,76,'phase',0],[94,-66,38,68,'phase',0],[-50,78,79,23,'phase',1],[75,78,64,23,'phase',1]],
       22:[[-72,-63,75,75,'transform',0],[70,63,88,60,'transform',1],[72,-77,28,48,'movable',0]],
     };
@@ -464,15 +465,14 @@ const V3World = (() => {
     const slots = z===23 ? list.map((m,i)=>[...mixes[family%3][i],m==='rotor'?105:50,m==='rotor'?15:55,m,i%2]) : layouts[z];
     const variant=family%3;
     (slots||[]).forEach(([u,v,w,h,material,turn],index)=>{
-      if(variant===1){ u*=.89; v*=1.13; }
-      if(variant===2){ u*=1.10; v*=-.88; }
+      if(![0,3,6,9,20].includes(z)){if(variant===1){ u*=.89; v*=1.13; }if(variant===2){ u*=1.10; v*=-.88; }}
       if(z===5){
         const m=material==='phase';
         const px=m?0:u, py=m?52:v;
         add(index,material,px,py,w,h,{x:x+px,y:y+py,a:m?0:(index===0?-1:1)*(.35+variant*.22),axis:0,...(m?{kind:'mirrorGate'}:{})});
       }else{
         const size=.92+variant*.08;
-        add(index,material,u,v,w*size,h*size,{a:a+(turn||0)*Math.PI/2,axis:a+(z===20&&index===1?Math.PI:0)});
+        add(index,material,u,v,w*size,h*size,{a:a+(turn||0)*Math.PI/2,axis:a,...(z===6?{repel:index===3,polarity:index===3?-1:1,range:145,redOrbit:index!==3}:{})});
       }
     });
     return objects;
@@ -619,7 +619,7 @@ const V3World = (() => {
     };
   }
 
-  return {CHUNK, MACRO, CELL, WALL, HERO_SIDE, CORRIDOR, names, colors, area, background, chunk, shape, macroType, connector, gridPlan, fracturePlan};
+  return {CHUNK, MACRO, CELL, WALL, HERO_SIDE, CORRIDOR, names, colors, area, background, chunk, portalCandidate, shape, macroType, connector, gridPlan, fracturePlan};
 })();
 
 if (typeof module !== 'undefined') module.exports = V3World;
