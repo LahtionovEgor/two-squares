@@ -138,8 +138,8 @@ const V3Materials = (() => {
         const sign = material === 'gravity' ? (shape.repel || shape.polarity === -1 ? -1 : 1) : -(shape.polarity ?? 1) * color;
         const strength=material==='gravity'&&shape.redOrbit?(color<0?0:95):material==='gravity'&&color<0?125:250;
         const force = strength * sign * (1 - d / range) * dt / d;
-        body.vx += dx * force;
-        body.vy += dy * force;
+        if(material==='gravity'&&shape.redOrbit){const orbit=Math.max(42,shape.r+22),radial=clamp((d-orbit)/Math.max(1,range-orbit),-.35,1),tangent=color>0?force*.35:0;body.vx+=dx*force*radial-dy*tangent;body.vy+=dy*force*radial+dx*tangent;}
+        else{body.vx += dx * force;body.vy += dy * force;}
       }
       const c = Math.cos(shape.a), s = Math.sin(shape.a);
       const inside = shape.shape === 'circle' ? d <= shape.r + margin :
