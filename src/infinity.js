@@ -9,6 +9,8 @@
  const stored=V3Save.load(storage);
  const s=I.create({...stored.world,seenMechanics:stored.seenMechanics});
  s.portalLock=stored.portalLock;
+ const refreshPaintings=()=>{s.finishedPortals=new Map(LivingArt.entries(storage).filter(e=>e.state.portalKey&&e.state.done).map(e=>[e.state.portalKey,LivingArt.create({...e.state,review:true})]));};refreshPaintings();
+ const NPC_SECONDS=30;let npcElapsed=stored.anchor?.npcId?Math.max(0,stored.anchor.npcElapsed||0):0;
  const npcRuntime=V3NPC.create();let npcLock=stored.npcLock||null;
  const modeStates=stored.modes;
  let mode=stored.mode,ps=mode==='world'?null:InfinityPortals[mode].create(stored.portal||{}),anchor=stored.anchor;
@@ -30,6 +32,7 @@
  if(grainCanvas.toDataURL)$('worldGrain').style.backgroundImage='url('+grainCanvas.toDataURL()+')';
 
  function save(){
+  if(anchor?.npcId)anchor.npcElapsed=npcElapsed;
   let world=I.snapshot(s);
   // Persist the last usable world position while the entrance animation plays.
   if(travel?.type==='enter')world={...world,x:anchor.x,y:anchor.y,companion:anchor.companion};
@@ -51,9 +54,11 @@
   if(mode==='artwork'){$('metric').textContent=ps.review?'ТВОЯ КАРТИНА':ps.done?(ps.recorded?'СОХРАНЕНО':'ОШИБКА СОХРАНЕНИЯ'):ps.prepared?'КАРТИНА '+(ps.slot+1)+'/100':'ЗАГРУЗКА';$('value').textContent=ps.done?'✓':Math.ceil(10-ps.t)+' с';$('boostTrack').hidden=!!ps.done;$('boostFill').style.width=(100*(1-ps.t/10))+'%';$('coach').hidden=true;return;}$('metric').textContent=energy?'ЭНЕРГИЯ':mode==='speed'?'СКОРОСТЬ · '+InfinityPortals.speed.level(ps):mode==='proun'?'ПРОУН · '+ps.level:V3Art.modes[mode].name+' · '+ps.level;
   $('value').textContent=energy?String(s.total):mode==='speed'?ps.score+' / '+s.record.speed:mode==='proun'?ps.completed+' / '+s.record.proun:ps.index+' / '+V3Art.pieces(mode,ps.level).length;
   for(let i=0;i<10;i++)$('energyDots').children[i].classList.toggle('filled',i<s.energy);
+  if(!energy&&anchor?.npcId)$('metric').textContent+=' · '+Math.max(0,Math.ceil(NPC_SECONDS-npcElapsed))+' с';
+  if(energy&&s.boost>0)$('metric').textContent='ЭНЕРГИЯ · '+Math.ceil(s.boost)+' с';
   $('energyCard').classList.toggle('boost',energy&&s.boost>0);
   $('boostTrack').hidden=!energy||s.boost<=0;
-  $('boostFill').style.width=(100*Math.min(1,s.boost/I.DURATION))+'%';
+  $('boostFill').style.width=(100*Math.min(1,s.boost/7))+'%';
   const showIntro=!s.tutorial&&coachAge<24;
   $('coach').hidden=screen!=='game'||paused||mode!=='world'||!!travel||(!showIntro&&!mechanicTip);
   if(!$('coach').hidden)$('coach').textContent=mechanicTip?.text||(coachAge<4?'Веди пальцем':s.total<1?'Приблизься к синим частицам':'Собери 10 энергий');
@@ -78,6 +83,7 @@
   if(mode==='world'||travel)return;
   if(mode==='artwork'&&!ps.done){if(!LivingArt.checkpoint(storage,ps)){$('metric').textContent='ОШИБКА СОХРАНЕНИЯ';return;}}
   if(mode==='artwork'&&ps.done&&!ps.recorded&&!LivingArt.record(storage,ps))return;
+  if(mode==='artwork'&&ps.done&&ps.recorded)refreshPaintings();
   modeStates[mode]=ps;
   const point=anchor?.portal ? H.landing(anchor.portal,{x:anchor.x-anchor.portal.x,y:anchor.y-anchor.portal.y},p=>I.isSafe(s,p)) : null;
   const landing=point||I.safePosition(s,anchor||s)||I.safePosition(s,{x:768,y:768});
@@ -105,7 +111,7 @@
  function startNPC(npc,from){
   const landing=I.safePosition(s,from)||I.safePosition(s,s);if(!landing)return false;
   anchor={...landing,npcId:npc.id,companion:{x:s.companion.x,y:s.companion.y}};
-  mode=npc.mode;ps=InfinityPortals[mode].create(modeStates[mode]||{});
+  mode=npc.mode;ps=InfinityPortals[mode].create(modeStates[mode]||{});npcElapsed=0;
   s.x=s.safeX=landing.x;s.y=s.safeY=landing.y;I.zeroVelocity(s);V3Physics.reset(s);
   resetInput();save();syncUI();tone(440,'triangle');feel('medium');return true;
  }
@@ -182,6 +188,7 @@
      if(travel){accumulator=0;break;}
     }
    }
+   if(!travel)I.driftEnergy(s,dt,Math.max(w,h)/(2*zoom)+160);
    if(!travel){const npc=V3NPC.step(npcRuntime,s,beforeNPC,dt,I,V3Physics,npcLock,Math.min(1200,Math.max(700,Math.max(w,h)/(2*zoom)+160)));if(npc&&startNPC(npc,beforeNPC)){accumulator=0;return;}}
    updateCamera(dt);
    const movingFast=Math.hypot(s.vx,s.vy)>270;
@@ -207,12 +214,14 @@
   }else if(mode==='artwork'){
    LivingArt.update(ps,dt);
    if(ps.done){
-    if(!ps.recorded&&LivingArt.record(storage,ps)){tone(700);feel('success');save();}
+    if(!ps.recorded&&LivingArt.record(storage,ps)){refreshPaintings();tone(700);feel('success');save();}
     if(ps.recorded&&!ps.review){ps.doneAge=(ps.doneAge||0)+dt;if(ps.doneAge>=1.2){returnToWorld();return;}}
    }
   }else{
    const p=InfinityPortals[mode],before=mode==='speed'?ps.score:ps.completed,oldLevel=p.level(ps),hits=ps.hits||0;
-   p.update(ps,dt);
+   const earned=ps.energyEarned||0;p.update(ps,dt);
+   if(mode==='speed')for(let j=earned;j<(ps.energyEarned||0);j++)I.takeEnergy(s);
+   if(anchor?.npcId)npcElapsed+=dt;
    const score=mode==='speed'?ps.score:ps.completed;
    if(!V3Art.modes[mode])s.record[mode]=Math.max(s.record[mode],score);
    if(score>before){
@@ -227,6 +236,7 @@
     }
    }
    if((ps.hits||0)>hits){tone(120);feel('medium');}
+   if(anchor?.npcId&&(p.level(ps)>oldLevel||npcElapsed>=NPC_SECONDS)){if(p.level(ps)>oldLevel){s.boost=Math.max(s.boost,7);feel('success');}returnToWorld();return;}
   }
   saveAge+=dt;if(saveAge>=2)save();hudAge+=dt;if(hudAge>=.1){hudAge=0;updateHUD();}
  }
@@ -244,8 +254,8 @@
   drawBG(left,top);ctx.save();ctx.scale(zoom,zoom);ctx.translate(-left,-top);
   const view={x:camX,y:camY};
   const chunks=I.nearby(s,w/(2*zoom)+120,h/(2*zoom)+120,view);
-  const portals=chunks.map(c=>c.portal).filter(Boolean);
-  if(travel&&!portals.some(p=>p.id===travel.portal.id))portals.push(travel.portal);
+  const allPortals=chunks.map(c=>c.portal).filter(Boolean),portals=allPortals.filter(p=>I.activePortal(s,p));
+  if(travel&&!portals.some(p=>p.id===travel.portal.id)&&I.activePortal(s,travel.portal))portals.push(travel.portal);
   const pose=travel?H.pose(travel,!fxOn()):null;
   const warped=point=>{
    let output=point;
@@ -278,6 +288,7 @@
    }
   }
   V3View.drawEffects(ctx,s.waves,s.fragments,s.time,fxOn());
+  for(const portal of allPortals){const painting=s.finishedPortals.get(LivingArt.portalKey(portal,s.seed));if(painting&&visible(portal.x,portal.y,60))LivingArt.worldPicture(painting,ctx,portal.x,portal.y);}
   for(const portal of portals)if(visible(portal.x,portal.y,H.FIELD)){
    H.draw(ctx,portal,s.time,portal.id===travel?.portal.id?pose.warp:1,!fxOn());
   }
@@ -288,7 +299,7 @@
     rect(trail[i].x,trail[i].y,I.SIDE,I.SIDE,0,s.kind==='red'?red:ink);
    }
    ctx.globalAlpha=1;
-   if(s.boost>0||flash>0)disk(s.x,s.y,I.SIDE*.95+3*Math.sin(s.time*9),null,red,1.3);
+   if(s.boost>0||flash>0){disk(s.x,s.y,I.SIDE*.95+3*Math.sin(s.time*9),null,red,1.3);}
   }
   const bg=I.background(s.x,s.y,s.seed),contrast=bg[0]<100?light:ink;
   const hero=pose||s,scale=pose?.scale??1;
