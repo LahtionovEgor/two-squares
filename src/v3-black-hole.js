@@ -1,7 +1,8 @@
 'use strict';
 
 const V3BlackHole = (() => {
-  const FIELD = 188;
+  const FIELD = 300;
+  const ENERGY_FIELD = 1500;
   const HORIZON = 22;
   const RETURN_MIN = 110;
   const RETURN_MAX = 160;
@@ -29,13 +30,13 @@ const V3BlackHole = (() => {
     const dx = portal.x - body.x;
     const dy = portal.y - body.y;
     const r = Math.hypot(dx, dy);
-    if (!r || r >= FIELD) return zero();
+    if (portal.finished || !r || r >= FIELD) return zero();
 
     const influence = (1 - r / FIELD) ** 2;
     const inverseMass = body.kind === 'black' ? .5 : 1;
     const retreat = Math.max(0, -((dir?.x || 0) * dx + (dir?.y || 0) * dy) / r);
     // An outward input reduces the field's grip without reversing attraction.
-    const acceleration = 390 * influence * inverseMass * (1 - .86 * clamp(retreat));
+    const acceleration = 850 * influence * inverseMass * (1 - .86 * clamp(retreat));
     return { x: dx / r * acceleration, y: dy / r * acceleration };
   }
 
@@ -55,7 +56,7 @@ const V3BlackHole = (() => {
   }
 
   function capture(portal, from, to, dir, blocked = false) {
-    if (blocked || !dir) return false;
+    if (blocked || !dir || portal.finished) return false;
     const dx = portal.x - from.x;
     const dy = portal.y - from.y;
     const length = Math.hypot(dx, dy);
@@ -136,7 +137,7 @@ const V3BlackHole = (() => {
     const dx = point.x - portal.x;
     const dy = point.y - portal.y;
     const r = Math.hypot(dx, dy);
-    if (!r || r >= FIELD || !intensity) return point;
+    if (portal.finished || !r || r >= FIELD || !intensity) return point;
     const focus = (1 - r / FIELD) ** 2 * intensity * (reduced ? .55 : 1);
     const turns = portal.mode === 'speed' ? -1 : 1;
     const wave = reduced ? 0 : Math.sin(time * 2.1 + r * .05) * .10;
@@ -186,46 +187,23 @@ const V3BlackHole = (() => {
   }
 
   // The caller supplies the world transform; the artistic distortion has no effect on collision coordinates.
-  function draw(ctx, portal, time, intensity = 1, reduced = false) {
-    const t = reduced ? 0 : time;
-    const swell = reduced ? 1 : 1 + (intensity - 1) * .13;
-    ctx.save();
-    // Warp the actual sampled decorative contours, not physical collision geometry.
-    if(!reduced){
-      const alpha=ctx.globalAlpha;ctx.globalAlpha=alpha*.27;ctx.lineWidth=1;
-      for(let j=0;j<7;j++){
-        const angle=j*Math.PI*2/7+t*.09;
-        ctx.strokeStyle=j%3===0?RED:INK;ctx.beginPath();
-        for(let i=0;i<=24;i++){
-          const r=FIELD-i*6.4;
-          const p=warp(portal,{x:portal.x+r*Math.cos(angle),y:portal.y+r*Math.sin(angle)},t,intensity,false);
-          if(i===0)ctx.moveTo(p.x,p.y);else ctx.lineTo(p.x,p.y);
-        }ctx.stroke();
-      }ctx.globalAlpha=alpha;
+  function draw(ctx,portal,time,intensity=1,reduced=false){
+    if(portal.finished)return;
+    const t=reduced?0:time,alpha=ctx.globalAlpha;
+    ctx.save();ctx.translate(portal.x,portal.y);
+    // Fine, continuous converging spirals; no blades or planet-like orbital rings.
+    for(let j=0;j<9;j++){ctx.beginPath();ctx.lineWidth=j%3===0?1.7:.8;
+      ctx.strokeStyle=j%3===0?RED:j%3===1?INK:BLUE;ctx.globalAlpha=alpha*(j%3===0?.8:.45);
+      for(let i=0;i<=60;i++){const u=i/60,r=HORIZON+4+u*112*intensity,angle=j*TAU/9+t*.48+Math.log(1+u*7)*1.6;
+        const x=Math.cos(angle)*r,y=Math.sin(angle)*r*.83;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);}
+      ctx.stroke();
     }
-    ctx.translate(portal.x, portal.y);
-    ctx.scale(swell, swell);
-    const opacity = ctx.globalAlpha;
-    ctx.globalAlpha = opacity * .75;
-    if (portal.mode === 'speed') speed(ctx, t);
-    else proun(ctx, t);
-    ctx.globalAlpha = opacity;
-    ctx.fillStyle = INK;
-    ctx.beginPath();
-    ctx.arc(0, 0, HORIZON, 0, TAU);
-    ctx.fill();
-    ctx.strokeStyle = PAPER;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(0, 0, HORIZON + 4, -.72, 1.82);
-    ctx.stroke();
-    ctx.strokeStyle = portal.mode === 'speed' ? RED : BLUE;
-    ctx.beginPath();
-    ctx.arc(0, 0, HORIZON + 6, 2.20, 4.82);
-    ctx.stroke();
+    ctx.globalAlpha=alpha;ctx.fillStyle=INK;ctx.beginPath();ctx.arc(0,0,HORIZON,0,TAU);ctx.fill();
+    ctx.strokeStyle=PAPER;ctx.lineWidth=1.6;ctx.stroke();
+    ctx.strokeStyle=RED;ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(0,0,HORIZON+4,t, t+Math.PI*1.35);ctx.stroke();
     ctx.restore();
   }
 
-  return { FIELD, HORIZON, RETURN_MIN, RETURN_MAX, force, capture, crossing, landing, lock, locked, transition, advance, pose, warp, draw };
+  return { FIELD, ENERGY_FIELD, HORIZON, RETURN_MIN, RETURN_MAX, force, capture, crossing, landing, lock, locked, transition, advance, pose, warp, draw };
 })();
 if (typeof module !== 'undefined') module.exports = V3BlackHole;
