@@ -4,13 +4,13 @@ const COLORS={paper:'#EAE3D5',ink:'#171513',red:'#D2241B',wine:'#77151D',yellow:
 const Rules={clamp:InfinityRules.clamp};
 const CampaignModes={};
 (()=>{
-const runnerGoal=Number.MAX_SAFE_INTEGER,period=1.75,jumpTime=.56,longJumpTime=.94,pairGap=.46,landingDelay=.48;
+const runnerGoal=Number.MAX_SAFE_INTEGER,period=1.62,jumpTime=.56,longJumpTime=.94,pairGap=.46,landingDelay=.48;
 const number=(v,f,min,max)=>Number.isFinite(v)?Rules.clamp(v,min,max):f;
 const int=(...a)=>Math.floor(number(...a));
 const heroColor=kind=>kind==='black'?COLORS.ink:COLORS.red;
 function loseLife(s){s.lives=s.lives>1?s.lives-1:3;s.hits=(s.hits||0)+1;}
 function triangle(ctx,x,y,r,a,color){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(-r*.7,-r*.65);ctx.lineTo(-r*.7,r*.65);ctx.closePath();ctx.fill();ctx.restore();}
-function rowAt(i){if(i<0)return null;const r=InfinityRules.rng(InfinityRules.seed(i,71,4)),wall=Math.floor(r()*3),hurdle=(wall+1+Math.floor(r()*2))%3;const level=Math.floor(i/14)+1;return [wall,hurdle,i>5&&r()<Math.min(.6,.15+i*.005),r()<.32?(3-wall-hurdle):undefined,level>=21&&r()<.25?'double':level>=7&&r()<.28?'moving':level>=16&&r()<.25?'gate':'normal'];}
+function rowAt(i){if(i<0)return null;const r=InfinityRules.rng(InfinityRules.seed(i,71,4)),wall=Math.floor(r()*3),hurdle=(wall+1+Math.floor(r()*2))%3;const level=Math.floor(i/14)+1;return [wall,hurdle,i>5&&r()<Math.min(.6,.15+i*.005),r()<.65?(3-wall-hurdle):undefined,level>=12&&r()<.32?'double':level>=5&&r()<.30?'moving':level>=8&&r()<.30?'gate':'normal'];}
   function runnerState(saved) {
     const from = saved || {};
     const jumpLength = from.jumpLength === longJumpTime ? longJumpTime : jumpTime;
@@ -27,6 +27,7 @@ function rowAt(i){if(i<0)return null;const r=InfinityRules.rng(InfinityRules.see
       boost: int(from.boost, 0, 0, 2),
       time: number(from.time, 0, 0, Number.MAX_SAFE_INTEGER),
       pulse: 0,
+      energyEarned:int(from.energyEarned,0,0,runnerGoal),
     };
   }
 
@@ -71,7 +72,7 @@ function rowAt(i){if(i<0)return null;const r=InfinityRules.rng(InfinityRules.see
     }
     if (state.lane === boostLane) {
       state.boost = Math.min(2, state.boost + 1);
-      state.pulse++;
+      state.energyEarned++;state.pulse++;
     }
     state.score++;state.rowIndex++;state.streak++;
     state.distance -= period;
@@ -147,8 +148,7 @@ function rowAt(i){if(i<0)return null;const r=InfinityRules.rng(InfinityRules.see
         }
       }
       if (i >= 0 && boostLane !== undefined) {
-        triangle(ctx, laneX(boostLane), y - 10 * scale, 10, -Math.PI / 2, COLORS.violet);
-        triangle(ctx, laneX(boostLane), y - 17 * scale, 8, -Math.PI / 2, COLORS.blue);
+        ctx.fillStyle=COLORS.blue;ctx.beginPath();ctx.arc(laneX(boostLane),y-13*scale,3.8*scale,0,Math.PI*2);ctx.fill();
       }
     }
 
@@ -184,7 +184,7 @@ function rowAt(i){if(i<0)return null;const r=InfinityRules.rng(InfinityRules.see
   }
 
 
-InfinityPortals.speed={create:runnerState,update(s,dt){updateRunner(s,dt*Math.min(1.7,1+Math.floor(s.rowIndex/14)*.07));},draw:drawRunner,input:runnerInput,level:s=>Math.floor(s.rowIndex/14)+1,rowAt};
+InfinityPortals.speed={create:runnerState,update(s,dt){updateRunner(s,dt*Math.min(1.85,1.04+Math.floor(s.rowIndex/14)*.075));},draw:drawRunner,input:runnerInput,level:s=>Math.floor(s.rowIndex/14)+1,rowAt};
 })();
 
 /* A square clears the wall and lands beside fragments to assemble them. */
