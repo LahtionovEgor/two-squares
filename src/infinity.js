@@ -188,7 +188,7 @@
      if(travel){accumulator=0;break;}
     }
    }
-   if(!travel)I.driftEnergy(s,dt,Math.max(w,h)/(2*zoom)+160);
+   if(!travel){const drift=I.driftEnergy(s,dt,Math.max(w,h)/(2*zoom)+160);events.collected+=drift.collected;events.boosted||=drift.boosted;}
    if(!travel){const npc=V3NPC.step(npcRuntime,s,beforeNPC,dt,I,V3Physics,npcLock,Math.min(1200,Math.max(700,Math.max(w,h)/(2*zoom)+160)));if(npc&&startNPC(npc,beforeNPC)){accumulator=0;return;}}
    updateCamera(dt);
    const movingFast=Math.hypot(s.vx,s.vy)>270;
@@ -273,13 +273,15 @@
    V3View.drawShape(ctx,projected===body?body:{...body,...projected},body.z,fxOn(),s.time);
   }
   const drawnDrops=new Set();
-  for(const c of chunks){
+  const dotChunks=new Map([...chunks,...(s.driftChunks||[])].map(c=>[c.key,c]));
+  for(const c of dotChunks.values()){
    for(const d of c.dots){
-    if(((s.taken[c.key]||0)&(1<<d.id))||!visible(d.x,d.y,16))continue;
+    if(d.sink||((s.taken[c.key]||0)&(1<<d.id))||!visible(d.x,d.y,16))continue;
     const pos=warped(d);
     disk(pos.x,pos.y,3.8,c.z===1||c.z===6?'#86B4FF':blue);
    }
-   for(const o of c.objects){
+  }
+  for(const c of chunks){for(const o of c.objects){
     const entry=s.dynamic[o.id];
     if(!entry?.broken||entry.drops===7||drawnDrops.has(o.id)||!visible(o.x,o.y,60))continue;
     drawnDrops.add(o.id);
