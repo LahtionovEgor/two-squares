@@ -4,7 +4,7 @@ const A=require('../src/v3-living-art'),S=require('../src/v3-save'),W=require('.
 const mem=new Map(),storage={getItem:k=>mem.get(k),setItem:(k,v)=>mem.set(k,v)};
 const v={w:360,h:640,top:80,bottom:630,kind:'red'};
 assert.equal(A.N,100);
-const s=A.create({slot:9,prepared:true});
+const s=A.create({slot:9,prepared:true,editing:false});
 for(let i=0;i<599;i++){if(i%60===0)A.input(s,'right',null,v);A.update(s,1/60);}
 assert(!s.done);A.update(s,1/60);assert(s.done);assert.equal(s.t,10);
 assert(s.marks.length>0);assert(A.record(storage,s));
@@ -27,3 +27,22 @@ const ctx=new Proxy({globalAlpha:1},{get(t,k){return k in t?t[k]:(...args)=>{};}
 for(let n=0;n<100;n++){const q=A.create({slot:n,prepared:true});A.render(q,ctx,v);A.gallery({state:q},ctx,300,180);}
 for(const mode of ['speed','proun','gravity','orbits'])H.draw(ctx,{x:0,y:0,mode},1);
 console.log('14.4: 100 slots, ten active seconds, gallery and world save, dense separated portals, rendering contract passed');
+
+const mem2=new Map(),storage2={getItem:k=>mem2.get(k),setItem:(k,v)=>mem2.set(k,v),removeItem:k=>mem2.delete(k)};
+const portal={x:123,y:456},view={w:332,h:440,top:0,bottom:440};
+const p={x:166,y:205},dest={x:206,y:205};
+const art=A.start(storage2,portal,4);art.prepared=true;
+art.shapes=[[160,200,0,1,1,0]];
+for(let k=1;k<=6;k++){A.down(art,p,view);A.up(art,p,view);assert.equal(art.shapes[0][2],k);}
+A.down(art,p,view);A.move(art,dest,view);A.up(art,dest,view);assert.equal(art.shapes[0][0],200);
+A.down(art,dest,view);for(let i=0;i<6;i++)A.update(art,.1);A.up(art,dest,view);assert(art.shapes[0][4]>1);
+A.down(art,dest,view);A.cancel(art);A.up(art,dest,view);assert.equal(art.shapes[0][2],6);
+assert(A.checkpoint(storage2,art));assert.deepEqual(A.start(storage2,portal,4).shapes,art.shapes);
+assert(S.write(storage2,{world:{total:42},mode:'artwork',portal:art,anchor:{x:1,y:2,portal:{...portal,mode:'speed'}}}));
+assert.deepEqual(S.load(storage2).portal.shapes,art.shapes);
+for(let i=0;i<600;i++)A.update(art,1/60);
+assert(art.done);assert(A.record(storage2,art));
+const review=A.start(storage2,portal,4);assert(review.review&&review.done&&review.recorded);assert.deepEqual(review.shapes,art.shapes);
+A.down(review,dest,view);A.up(review,dest,view);A.update(review,1);assert.deepEqual(review.shapes,art.shapes);
+assert.equal(A.entries(storage2).length,1);assert(!A.start(storage2,{x:124,y:456},4).done);assert(!A.start(storage2,portal,5).done);
+console.log('14.6: one result per portal, shape progression, drag, hold, cancel, draft, reload, review and seed separation passed');
