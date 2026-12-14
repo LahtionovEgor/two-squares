@@ -12,6 +12,7 @@
  const npcRuntime=V3NPC.create();let npcLock=stored.npcLock||null;
  const modeStates=stored.modes;
  let mode=stored.mode,ps=mode==='world'?null:InfinityPortals[mode].create(stored.portal||{}),anchor=stored.anchor;
+ if(mode==='artwork'&&anchor?.portal){const key=LivingArt.portalKey(anchor.portal,s.seed);const saved=LivingArt.entries(storage).find(e=>e.state.portalKey===key);if(saved)ps=LivingArt.create({...saved.state,review:!!ps.review,done:true,recorded:true});else if(!ps.portalKey)ps.portalKey=key;}
  let w=1,h=1,dpr=1,screen='menu',paused=false,help=false,last=0,clock=0,saveAge=0,flash=0,active=true,audio=null,pointer=null;
  let accumulator=0,trail=[],trailAge=0,frameId=0,overlay='',lastTap=-1000,camX=s.x,camY=s.y,zoom=1,travel=null,ambience=0,lastHaptic=-1;
  const keys=new Set();
@@ -36,7 +37,7 @@
    modes:modeStates,seenMechanics:[...s.seenMechanics],portalLock:s.portalLock,npcLock});
   saveAge=0;
  }
- function resetInput(){pointer=null;keys.clear();}
+ function resetInput(){if(mode==='artwork')LivingArt.cancel(ps);pointer=null;keys.clear();}
  function resize(){const r=canvas.getBoundingClientRect();w=Math.max(1,r.width);h=Math.max(1,r.height);dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);if(inTG){const a=tg.safeAreaInset||{},b=tg.contentSafeAreaInset||{};document.documentElement.style.setProperty('--top',Math.max(14,(a.top||0)+(b.top||0)+12)+'px');document.documentElement.style.setProperty('--bottom',Math.max(14,(a.bottom||0)+(b.bottom||0)+12)+'px');}}
  function view(){return {w,h,top:Math.min(h*.36,$('hud').getBoundingClientRect().bottom+10),bottom:h-8,kind:s.kind};}
  function syncUI(){
@@ -47,7 +48,7 @@
  }
  function updateHUD(){
   const energy=mode==='world';$('energyDots').hidden=!energy;
-  if(mode==='artwork'){$('metric').textContent=ps.done?(ps.recorded?'СОХРАНЕНО':'ОШИБКА СОХРАНЕНИЯ'):ps.prepared?'КАРТИНА '+(ps.slot+1)+'/100':'ЗАГРУЗКА';$('value').textContent=ps.done?'✓':Math.ceil(10-ps.t)+' с';$('boostTrack').hidden=false;$('boostFill').style.width=(100*(1-ps.t/10))+'%';$('coach').hidden=true;return;}$('metric').textContent=energy?'ЭНЕРГИЯ':mode==='speed'?'СКОРОСТЬ · '+InfinityPortals.speed.level(ps):mode==='proun'?'ПРОУН · '+ps.level:V3Art.modes[mode].name+' · '+ps.level;
+  if(mode==='artwork'){$('metric').textContent=ps.review?'ТВОЯ КАРТИНА':ps.done?(ps.recorded?'СОХРАНЕНО':'ОШИБКА СОХРАНЕНИЯ'):ps.prepared?'КАРТИНА '+(ps.slot+1)+'/100':'ЗАГРУЗКА';$('value').textContent=ps.done?'✓':Math.ceil(10-ps.t)+' с';$('boostTrack').hidden=!!ps.done;$('boostFill').style.width=(100*(1-ps.t/10))+'%';$('coach').hidden=true;return;}$('metric').textContent=energy?'ЭНЕРГИЯ':mode==='speed'?'СКОРОСТЬ · '+InfinityPortals.speed.level(ps):mode==='proun'?'ПРОУН · '+ps.level:V3Art.modes[mode].name+' · '+ps.level;
   $('value').textContent=energy?String(s.total):mode==='speed'?ps.score+' / '+s.record.speed:mode==='proun'?ps.completed+' / '+s.record.proun:ps.index+' / '+V3Art.pieces(mode,ps.level).length;
   for(let i=0;i<10;i++)$('energyDots').children[i].classList.toggle('filled',i<s.energy);
   $('energyCard').classList.toggle('boost',energy&&s.boost>0);
@@ -75,6 +76,8 @@
  }
  function returnToWorld(){
   if(mode==='world'||travel)return;
+  if(mode==='artwork'&&!ps.done){if(!LivingArt.checkpoint(storage,ps)){$('metric').textContent='ОШИБКА СОХРАНЕНИЯ';return;}}
+  if(mode==='artwork'&&ps.done&&!ps.recorded&&!LivingArt.record(storage,ps))return;
   modeStates[mode]=ps;
   const point=anchor?.portal ? H.landing(anchor.portal,{x:anchor.x-anchor.portal.x,y:anchor.y-anchor.portal.y},p=>I.isSafe(s,p)) : null;
   const landing=point||I.safePosition(s,anchor||s)||I.safePosition(s,{x:768,y:768});
@@ -108,7 +111,7 @@
  }
  function completePortal(){
   mode='artwork';
-  ps=LivingArt.start(storage);
+  ps=LivingArt.start(storage,anchor.portal,s.seed);
   travel=null;
   s.x=s.safeX=anchor.x;
   s.y=s.safeY=anchor.y;
@@ -205,7 +208,7 @@
    LivingArt.update(ps,dt);
    if(ps.done){
     if(!ps.recorded&&LivingArt.record(storage,ps)){tone(700);feel('success');save();}
-    if(ps.recorded){ps.doneAge=(ps.doneAge||0)+dt;if(ps.doneAge>=1.2){returnToWorld();return;}}
+    if(ps.recorded&&!ps.review){ps.doneAge=(ps.doneAge||0)+dt;if(ps.doneAge>=1.2){returnToWorld();return;}}
    }
   }else{
    const p=InfinityPortals[mode],before=mode==='speed'?ps.score:ps.completed,oldLevel=p.level(ps),hits=ps.hits||0;
@@ -316,7 +319,7 @@
   if(screen==='menu')drawMenu();else if(mode==='world'||travel)drawWorld();else drawPortalMode();
   frameId=requestAnimationFrame(frame);
  }
- function portalInput(a,p){if(screen==='game'&&!paused&&!travel&&mode!=='world')InfinityPortals[mode].input(ps,a,p,view());}
+ function portalInput(a,p){if(screen==='game'&&!paused&&!travel&&mode!=='world'){if(mode==='artwork'&&ps.review&&a==='activate'){returnToWorld();return;}InfinityPortals[mode].input(ps,a,p,view());}}
  const pos=e=>{const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
  const swipe=(dx,dy)=>Math.abs(dx)>Math.abs(dy)?dx>0?'swipeRight':'swipeLeft':dy>0?'swipeDown':'swipeUp';
  canvas.addEventListener('pointerdown',e=>{
@@ -328,12 +331,13 @@
   }
   if(screen!=='game'||paused||pointer||travel)return;
   pointer={id:e.pointerId,x:p.x,y:p.y,ox:p.x,oy:p.y,startX:p.x,startY:p.y,dragged:false};
+  if(mode==='artwork'&&ps.editing)LivingArt.down(ps,p,view());
   safe(()=>canvas.setPointerCapture(e.pointerId));
  });
  canvas.addEventListener('pointermove',e=>{
-   if(mode==='artwork'&&screen==='game'&&!paused&&!travel&&pointer)LivingArt.move(ps,pos(e),view());
   if(pointer?.id!==e.pointerId)return;
-  if(e.pointerType==='mouse'&&e.buttons===0){pointer=null;lastTap=-1000;return;}
+  if(e.pointerType==='mouse'&&e.buttons===0){resetInput();lastTap=-1000;return;}
+  if(mode==='artwork'&&screen==='game'&&!paused&&!travel){LivingArt.move(ps,pos(e),view());if(ps.editing||ps.review)return;}
   Object.assign(pointer,pos(e));
   const dx=pointer.x-pointer.ox,dy=pointer.y-pointer.oy;
   const distance=Math.hypot(dx,dy);
@@ -362,12 +366,14 @@
    else lastTap=now;
    return;
   }
+  if(mode==='artwork'&&ps.review){if(distance<12)returnToWorld();return;}
+  if(mode==='artwork'&&ps.editing){LivingArt.up(ps,p,view());return;}
   if(!sent)portalInput(distance>26?swipe(dx,dy):'tap',p);
  });
  canvas.addEventListener('pointerleave',e=>{
-  if(pointer?.id===e.pointerId&&!canvas.hasPointerCapture?.(e.pointerId))pointer=null;
+  if(pointer?.id===e.pointerId&&!canvas.hasPointerCapture?.(e.pointerId))resetInput();
  });
- for(const ev of ['pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{if(pointer?.id===e.pointerId)pointer=null;});
+ for(const ev of ['pointercancel','lostpointercapture'])canvas.addEventListener(ev,e=>{if(pointer?.id===e.pointerId)resetInput();});
  const keyMap={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',Space:'activate'};
  window.addEventListener('keydown',e=>{if(e.code==='Escape'&&overlay){overlay='';syncUI();return;}if(e.code==='Escape'&&screen==='game'){e.preventDefault();paused?($('resume').click()):pauseGame();return;}if(screen!=='game'||paused||travel||e.target?.tagName==='BUTTON'||!keyMap[e.code])return;e.preventDefault();if(mode==='world'){if(e.code!=='Space')keys.add(e.code);}else if(!e.repeat)portalInput(keyMap[e.code]);});
  window.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',resetInput);
