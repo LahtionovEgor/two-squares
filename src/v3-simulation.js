@@ -221,7 +221,7 @@ const V3Simulation = (() => {
       Base.restore(s,c);
       const hasField = c.z === 6 || (c.z === 5 && mirror) || c.portal;
       for (const d of c.dots) {
-        if ((s.taken[c.key] || 0) & (1 << d.id)) continue;
+        if (d.sink || ((s.taken[c.key] || 0) & (1 << d.id))) continue;
         const dx = s.x - d.x, dy = s.y - d.y, distance = Math.hypot(dx,dy);
         // Keep distant particles at their homes outside locally simulated fields.
         if (distance > 285) continue;
@@ -269,17 +269,27 @@ const V3Simulation = (() => {
   }
 
   function driftEnergy(s,dt,radius=700){
-    const chunks=nearby(s,Math.min(900,radius)),cx=Math.floor(s.x/CHUNK),cy=Math.floor(s.y/CHUNK),portals=[];
-    // Query only portal coordinates (no additional chunk geometry or cache churn).
-    for(let y=cy-5;y<=cy+5;y++)for(let x=cx-5;x<=cx+5;x++){
-      const p=World.portalCandidate(x,y,s.seed);if(activePortal(s,p))portals.push(p);
+    const chunks=nearby(s,Math.min(900,Math.max(500,radius))),cx=Math.floor(s.x/CHUNK),cy=Math.floor(s.y/CHUNK),key=cx+','+cy;
+    if(s.energyPortalCache?.key!==key){const candidates=[];
+      for(let y=cy-5;y<=cy+5;y++)for(let x=cx-5;x<=cx+5;x++){
+        const p=World.portalCandidate(x,y,s.seed);if(p)candidates.push(p);
+      }s.energyPortalCache={key,candidates};
     }
-    for(const c of chunks){for(const d of c.dots){if((s.taken[c.key]||0)&(1<<d.id))continue;
-      if(Math.hypot(s.x-d.x,s.y-d.y)<80)continue;
+    const portals=s.energyPortalCache.candidates.filter(p=>activePortal(s,p)),ids=new Set(portals.map(p=>p.id));
+    s.driftChunks=chunks;let collected=0,boosted=false;
+    for(const c of chunks){for(const d of c.dots){
+      if((s.taken[c.key]||0)&(1<<d.id))continue;
+      if(d.sink){if(ids.has(d.sink))continue;d.sink=null;d.x=d.homeX;d.y=d.homeY;}
+      const dx=s.x-d.x,dy=s.y-d.y,distance=Math.hypot(dx,dy),magnet=s.kind==='black'?80:60;
+      // A displaced particle remains collectible even when its source chunk is outside the physics neighborhood.
+      if(distance<SIDE/2+3){const e=Base.collect(s,c,d);if(e)collected++;if(e==='boost')boosted=true;continue;}
+      if(distance<magnet){const k=Math.min(distance,(100+120*(1-distance/magnet))*dt)/distance;d.x+=dx*k;d.y+=dy*k;continue;}
       let nearest=null,best=Infinity;for(const p of portals){const dist=Math.hypot(p.x-d.x,p.y-d.y);if(dist<best){best=dist;nearest=p;}}
-      if(nearest&&best>18){const k=Math.min(best-18,(38+180*Math.max(0,1-best/Hole.ENERGY_FIELD))*dt)/best;d.x+=(nearest.x-d.x)*k;d.y+=(nearest.y-d.y)*k;}
-      else if(!nearest){d.x=lerp(d.x,d.homeX,dt);d.y=lerp(d.y,d.homeY,dt);}
+      if(nearest&&best<=18){d.sink=nearest.id;continue;}
+      if(nearest){const k=Math.min(best-18,(38+180*Math.max(0,1-best/Hole.ENERGY_FIELD))*dt)/best;d.x+=(nearest.x-d.x)*k;d.y+=(nearest.y-d.y)*k;}
+      else {d.x=lerp(d.x,d.homeX,dt);d.y=lerp(d.y,d.homeY,dt);}
     }}
+    return {collected,boosted};
   }
   function step(s, dt, dir) {
     const time = s.time;
