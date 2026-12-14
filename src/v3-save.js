@@ -123,7 +123,7 @@ const V3Save = (() => {
       if ((typeof id === 'string' && id.length > 0 && id.length <= 128) || Number.isSafeInteger(id)) portal.id = id;
       start.portal = portal;
     }
-    if(typeof value.npcId==='string'&&/^npc:-?\d+,-?\d+$/.test(value.npcId))start.npcId=value.npcId;
+    if(typeof value.npcId==='string'&&/^npc:-?\d+,-?\d+$/.test(value.npcId)){start.npcId=value.npcId;start.npcElapsed=number(value.npcElapsed,0,0,30);}
     const companion = point(value.companion);
     if (companion) start.companion = companion;
     return start;
@@ -137,7 +137,7 @@ const V3Save = (() => {
 
   function modeSnapshot(mode, value, version) {
     if (!isRecord(value)) return null;
-    const result = copy(value, 6, { left: mode === 'artwork' ? 1024 : 512 });
+    const result = copy(value, 6, { left: mode === 'artwork' ? 2048 : 512 });
     const fields = mode === 'speed' ? ['score', 'rowIndex', 'streak', 'hits', 'lives', 'lane', 'boost'] : ['level', 'completed', 'score'];
     for (const key of fields) {
       if (!(key in result)) continue;

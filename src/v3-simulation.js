@@ -80,16 +80,17 @@ const V3Simulation = (() => {
     return null;
   }
 
+  function activePortal(s,p){return !!p&&!s.finishedPortals?.has(String(s.seed>>>0)+':'+p.x+','+p.y);}
   function isSafe(s, point, avoidPortals = true) {
     const chunks = nearby(s, 45, 45, point);
     if (collision(point, shapes(chunks,s))) return false;
-    return !avoidPortals || !chunks.some(c => c.portal && Math.hypot(point.x - c.portal.x, point.y - c.portal.y) < Hole.HORIZON + SIDE/2 + 5);
+    return !avoidPortals || !chunks.some(c => activePortal(s,c.portal) && Math.hypot(point.x - c.portal.x, point.y - c.portal.y) < Hole.HORIZON + SIDE/2 + 5);
   }
 
   function safePosition(s, point, radius = 210) {
     if (isSafe(s,point)) return point;
     const colliders = shapes(nearby(s,radius + 24,radius + 24,point),s);
-    const portals = nearby(s,radius + 48,radius + 48,point).map(c => c.portal).filter(Boolean);
+    const portals = nearby(s,radius + 48,radius + 48,point).map(c => c.portal).filter(p=>activePortal(s,p));
     for (let range = 5; range <= radius; range += 5) {
       const samples = Math.ceil(2 * Math.PI * range / 9);
       for (let i = 0; i < samples; i++) {
@@ -131,6 +132,7 @@ const V3Simulation = (() => {
     s.safeX = s.x;
     s.safeY = s.y;
     s.portalLock = null;
+    s.finishedPortals = new Map();
     s.relocations = 0;
     const requested = {x:s.x,y:s.y};
     const safe = safePosition(s,requested) || safePosition(s,START);
@@ -219,12 +221,11 @@ const V3Simulation = (() => {
       Base.restore(s,c);
       const hasField = c.z === 6 || (c.z === 5 && mirror) || c.portal;
       for (const d of c.dots) {
-        if ((s.taken[c.key] || 0) & (1 << d.id)) continue;
+        if (d.sink || ((s.taken[c.key] || 0) & (1 << d.id))) continue;
         const dx = s.x - d.x, dy = s.y - d.y, distance = Math.hypot(dx,dy);
         // Keep distant particles at their homes outside locally simulated fields.
         if (distance > 285) continue;
-        let x = lerp(d.x,d.homeX,Math.min(1,dt * 2));
-        let y = lerp(d.y,d.homeY,Math.min(1,dt * 2));
+        let x = d.x, y = d.y;
         if (distance > 0 && distance < radius) {
           const step = Math.min(distance,(110 + 220 * (1 - distance / radius)) * dt);
           x = d.x + dx / distance * step;
@@ -240,13 +241,6 @@ const V3Simulation = (() => {
               y += ydiff * f;
             }
           }
-        }
-        for (const p of portals) {
-          const px = p.x - d.x, py = p.y - d.y, pd = Math.hypot(px,py);
-          if (pd <= 16 || pd >= Hole.FIELD) continue;
-          const pull = 150 * (1 - pd / Hole.FIELD) * dt / pd;
-          x += px * pull - py * pull * .17;
-          y += py * pull + px * pull * .17;
         }
         if (!collision({x,y},colliders,2)) {
           d.x = x;
@@ -274,6 +268,29 @@ const V3Simulation = (() => {
     return {collected:count,boosted};
   }
 
+  function driftEnergy(s,dt,radius=700){
+    const chunks=nearby(s,Math.min(900,Math.max(500,radius))),cx=Math.floor(s.x/CHUNK),cy=Math.floor(s.y/CHUNK),key=cx+','+cy;
+    if(s.energyPortalCache?.key!==key){const candidates=[];
+      for(let y=cy-5;y<=cy+5;y++)for(let x=cx-5;x<=cx+5;x++){
+        const p=World.portalCandidate(x,y,s.seed);if(p)candidates.push(p);
+      }s.energyPortalCache={key,candidates};
+    }
+    const portals=s.energyPortalCache.candidates.filter(p=>activePortal(s,p)),ids=new Set(portals.map(p=>p.id));
+    s.driftChunks=chunks;let collected=0,boosted=false;
+    for(const c of chunks){for(const d of c.dots){
+      if((s.taken[c.key]||0)&(1<<d.id))continue;
+      if(d.sink){if(ids.has(d.sink))continue;d.sink=null;d.x=d.homeX;d.y=d.homeY;}
+      const dx=s.x-d.x,dy=s.y-d.y,distance=Math.hypot(dx,dy),magnet=s.kind==='black'?80:60;
+      // A displaced particle remains collectible even when its source chunk is outside the physics neighborhood.
+      if(distance<SIDE/2+3){const e=Base.collect(s,c,d);if(e)collected++;if(e==='boost')boosted=true;continue;}
+      if(distance<magnet){const k=Math.min(distance,(100+120*(1-distance/magnet))*dt)/distance;d.x+=dx*k;d.y+=dy*k;continue;}
+      let nearest=null,best=Infinity;for(const p of portals){const dist=Math.hypot(p.x-d.x,p.y-d.y);if(dist<best){best=dist;nearest=p;}}
+      if(nearest&&best<=18){d.sink=nearest.id;continue;}
+      if(nearest){const k=Math.min(best-18,(38+180*Math.max(0,1-best/Hole.ENERGY_FIELD))*dt)/best;d.x+=(nearest.x-d.x)*k;d.y+=(nearest.y-d.y)*k;}
+      else {d.x=lerp(d.x,d.homeX,dt);d.y=lerp(d.y,d.homeY,dt);}
+    }}
+    return {collected,boosted};
+  }
   function step(s, dt, dir) {
     const time = s.time;
     s.time += dt;
@@ -289,11 +306,11 @@ const V3Simulation = (() => {
       }
     }
     const old = {x:s.x,y:s.y};
-    const radiusX = CONTROL_RADIUS + Math.abs(s.vx) * dt;
-    const radiusY = CONTROL_RADIUS + Math.abs(s.vy) * dt;
+    const radiusX = Math.max(CONTROL_RADIUS,Hole.FIELD) + Math.abs(s.vx) * dt;
+    const radiusY = Math.max(CONTROL_RADIUS,Hole.FIELD) + Math.abs(s.vy) * dt;
     const chunks = nearby(s,radiusX,radiusY);
     const colliders = shapes(chunks,s,time).filter(o=>within(o,s,radiusX,radiusY));
-    const portals = chunks.map(c => c.portal).filter(Boolean);
+    const portals = chunks.map(c => c.portal).filter(p=>activePortal(s,p));
     const events = [];
     const direction = Math.hypot(dir.x,dir.y);
     const n = Math.max(1,direction);
@@ -369,6 +386,6 @@ const V3Simulation = (() => {
   const area = (x,y,seed) => World.area(x,y,seed);
   const background = (x,y,seed) => World.background(x,y,seed);
   return { CHUNK, SIDE, DURATION, names, colors, rng:Base.rng, fixedStep:Physics.fixedStep,
-    create,snapshot,nearby,shape,shapes,within,isSafe,safePosition,companionPosition,step,switchHero,zeroVelocity,area,background,lerp,clamp };
+    create,snapshot,nearby,shape,shapes,within,isSafe,safePosition,companionPosition,step,activePortal,driftEnergy,takeEnergy,switchHero,zeroVelocity,area,background,lerp,clamp };
 })();
 if (typeof module !== 'undefined') module.exports = V3Simulation;
