@@ -83,7 +83,8 @@ function drawOperations(portal, time, reduced) {
 const speedArt = drawOperations(speed, 1);
 const prounArt = drawOperations(proun, 1);
 assert(!speedArt.some(([name]) => name === 'ellipse'));
-assert(prounArt.some(([name]) => name === 'ellipse'));
+assert(!prounArt.some(([name]) => name === 'ellipse'));
+assert(prounArt.filter(([name])=>name==='lineTo').length>=500);
 assert(prounArt.some(([name]) => name === 'arc'));
 assert.deepEqual(drawOperations(proun, 1, true), drawOperations(proun, 2, true));
 
